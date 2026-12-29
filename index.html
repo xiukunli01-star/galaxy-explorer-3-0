@@ -1,0 +1,2241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="data:,">
+<title>GALAXY EXPLORER 3.0 · 全尺度三维宇宙探索</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#01030a;color:#e8f1ff;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#scene{position:fixed;inset:0;touch-action:none;cursor:grab}
+#scene:active{cursor:grabbing}
+#labels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+.lbl{position:absolute;transform:translate(-50%,-130%);pointer-events:auto;cursor:pointer;font:inherit;background:none;border:0;color:#cfe6ff;font-size:11px;letter-spacing:.08em;text-shadow:0 1px 6px #000,0 0 12px rgba(80,160,255,.8);white-space:nowrap;padding:6px 4px;min-height:28px}
+.lbl::after{content:"";display:block;width:5px;height:5px;margin:2px auto 0;border:1px solid rgba(160,210,255,.9);border-radius:50%}
+.lbl.country{font-size:11px;color:#fff}
+.lbl.country::after{display:none}
+.lbl.sel{color:#ffd97a}
+.lbl.city{font-size:11px;color:#ffe9b0;pointer-events:auto;cursor:pointer;padding:3px 4px;min-height:22px}
+.lbl.city::after{display:none}
+.lbl.city.t1{font-size:12px;color:#fff}
+.lbl.country{pointer-events:auto;cursor:pointer}
+#perf{white-space:pre-line;font-size:11px;color:#8fa9c9;font-variant-numeric:tabular-nums;line-height:1.6}
+.hud{position:fixed;z-index:5;transition:opacity .35s}
+body.ui-min .hud-extra,body.ui-imm .hud{opacity:0;pointer-events:none}
+body.ui-imm #restore,body.ui-min #restore{opacity:1;pointer-events:auto;display:block}
+body.ui-min #restore{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+#topbar{top:0;left:0;right:0;display:flex;gap:8px;align-items:flex-start;justify-content:space-between;padding:10px 12px;pointer-events:none}
+#topbar>*{pointer-events:auto}
+#brand{flex:0 1 auto;min-width:0}
+#brand h1{margin:0;font-size:15px;letter-spacing:.22em;font-weight:700;color:#fff;text-shadow:0 0 18px rgba(90,170,255,.9)}
+#brand h1 span{color:#7cc4ff}
+#scaleName{margin-top:3px;font-size:12px;color:#ffd97a;letter-spacing:.14em}
+#scaleReal{font-size:11px;color:#9db8d8;margin-top:1px}
+.btn{background:rgba(8,18,38,.72);border:1px solid rgba(120,190,255,.4);color:#dceeff;border-radius:10px;padding:8px 11px;font-size:12.5px;cursor:pointer;backdrop-filter:blur(8px);min-height:38px}
+.btn:hover{border-color:#7cc4ff;color:#fff}
+.btn.on{background:rgba(38,110,200,.55);border-color:#9fd4ff;color:#fff}
+#topBtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#rail{position:static;display:flex;flex-direction:row;justify-content:center;gap:2px;flex-wrap:nowrap;max-width:96vw}
+#rail button{display:flex;align-items:center;gap:5px;background:none;border:0;color:#8fa9c9;font-size:11.5px;letter-spacing:.04em;cursor:pointer;padding:5px 6px;min-height:32px;text-shadow:0 1px 5px #000;white-space:nowrap}
+#rail button i{width:7px;height:7px;border-radius:50%;border:1px solid #7cc4ff;flex:none}
+#rail button.on{color:#fff}
+#rail button.on i{background:#ffd97a;border-color:#ffd97a;box-shadow:0 0 10px #ffd97a}
+#bottom{left:0;right:0;bottom:0;padding:8px 14px calc(10px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#bottom>*{pointer-events:auto}
+#zoomRow{display:flex;align-items:center;gap:10px;width:min(680px,94vw);background:rgba(6,14,30,.62);border:1px solid rgba(120,190,255,.28);border-radius:999px;padding:4px 14px;backdrop-filter:blur(8px)}
+#zoomRow span{font-size:11px;color:#9db8d8;white-space:nowrap}
+#zoom{flex:1;accent-color:#ffd97a;height:32px}
+#hint{font-size:11px;color:#7d97b8;text-align:center;text-shadow:0 1px 4px #000}
+#info{left:50%;transform:translateX(-50%);bottom:calc(122px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(520px,94vw);background:rgba(6,14,30,.88);border:1px solid rgba(120,190,255,.35);border-radius:16px;padding:12px 14px;backdrop-filter:blur(14px)}
+#info.closed{display:none}
+#info .head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+#info #btnInfoClose{border:1px solid rgba(120,190,255,.4);border-radius:9px;min-height:32px;background:none;color:#dceeff;padding:6px 11px;font-size:12.5px;cursor:pointer;flex:none}
+#info h2{margin:0 0 2px;font-size:17px;color:#fff;letter-spacing:.06em}
+#info .cat{font-size:11px;color:#7cc4ff;letter-spacing:.18em}
+#info dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12.5px}
+#info dt{color:#8fa9c9;white-space:nowrap}
+#info dd{margin:0;color:#eef5ff}
+#info p{font-size:12.5px;line-height:1.65;color:#c3d6ee;margin:10px 0 0}
+#info .src{font-size:10.5px;color:#6f87a8;margin-top:8px}
+#info .row{display:flex;gap:6px;margin-top:12px}
+#info .row .btn{flex:1}
+#settings{left:50%;transform:translateX(-50%);bottom:calc(122px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:min(520px,94vw);display:none;flex-direction:column;gap:8px;background:rgba(6,14,30,.88);border:1px solid rgba(120,190,255,.35);border-radius:16px;padding:12px 14px;backdrop-filter:blur(14px);z-index:8}
+#settings.open{display:flex}
+#settings .head{display:flex;align-items:center;justify-content:space-between;color:#fff;font-size:13px;letter-spacing:.14em}
+#settings .row2{display:flex;align-items:center;gap:10px}
+#settings .row2>span{font-size:11.5px;color:#8fa9c9;width:34px;flex:none}
+#settings .grp{display:flex;gap:4px;background:rgba(20,40,72,.55);border:1px solid rgba(120,190,255,.22);border-radius:12px;padding:4px;flex:1}
+#settings .grp .btn{flex:1}
+#settings .btn{border:0;background:none;min-height:36px;padding:6px 9px}
+#settings .btn.on{background:rgba(38,110,200,.55)}
+#settings #btnSettingsClose{border:1px solid rgba(120,190,255,.4);border-radius:9px;min-height:32px}
+ #restore{display:none;right:12px;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));opacity:0;pointer-events:none}
+#toast{left:50%;top:118px;transform:translateX(-50%);background:rgba(6,14,30,.85);border:1px solid rgba(255,217,122,.5);color:#ffe9b0;border-radius:999px;padding:8px 18px;font-size:12.5px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#err{position:fixed;inset:auto 12px 120px 12px;z-index:20;background:rgba(80,10,10,.92);color:#fff;border-radius:12px;padding:12px 16px;font-size:13px;display:none}
+#fallback{position:fixed;inset:0;z-index:40;background:#01030a;display:none;overflow:hidden}
+#fallbackCanvas{position:absolute;inset:0;width:100%;height:100%}
+#fallback .fb-card{position:absolute;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);width:min(440px,92vw);background:rgba(6,14,30,.88);border:1px solid rgba(120,190,255,.4);border-radius:16px;padding:16px 18px;text-align:center}
+#fallback h2{margin:0 0 8px;font-size:17px;color:#fff;letter-spacing:.08em}
+#fallback p{margin:0 0 12px;font-size:13px;line-height:1.7;color:#c3d6ee}
+#fallback .fb-small{font-size:11.5px;color:#8fa9c9;margin:12px 0 0}
+#loading{position:fixed;inset:0;z-index:30;background:#01030a;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;transition:opacity .6s}
+#loading .ring{width:64px;height:64px;border-radius:50%;border:2px solid rgba(124,196,255,.25);border-top-color:#ffd97a;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#loading p{color:#9db8d8;font-size:13px;letter-spacing:.3em;margin:0}
+@media (max-width:760px){
+ #brand h1{font-size:12px}
+ #scaleReal{display:none}
+ #topbar{flex-wrap:wrap}
+ #info{bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));padding:10px 14px;max-height:30vh;overflow:auto}
+ #info .src{display:none}
+ #info h2{font-size:16px}
+ #topBtns{order:2}
+ #topBtns .btn{padding:6px 8px;font-size:11.5px;min-height:34px}
+ #info p{display:none}
+ #info.showDesc p{display:block}
+ #rail{gap:0} #rail button{font-size:9.5px;padding:4px 2px;gap:2px;min-height:28px;letter-spacing:0}
+ #rail button i{width:5px;height:5px}
+ #info dl{grid-template-columns:auto 1fr auto 1fr;gap:4px 8px;font-size:11.5px;margin-top:6px}
+ #infoLive{display:none}
+ #info .row{margin-top:8px}
+ #settings{bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #toast{top:104px}
+ #hint{display:none}
+}
+@media (prefers-reduced-motion:reduce){#loading .ring{animation-duration:2.4s}}
+</style>
+</head>
+<body>
+<div id="loading"><div class="ring"></div><p>正在进入宇宙</p></div>
+<div id="scene"></div>
+<div id="labels"></div>
+
+<header class="hud" id="topbar">
+ <div id="brand"><h1>GALAXY <span>EXPLORER</span> 3.0</h1><div id="scaleName">地球 · 国家级视图</div><div id="scaleReal">直径 12,742 km</div></div>
+ <div id="topBtns" class="hud-extra">
+  <button class="btn" id="btnEarth">⌂ 返回地球</button>
+  <button class="btn" id="btnSettings">⚙ 功能</button>
+  <button class="btn" id="btnUI">精简界面</button>
+ </div>
+</header>
+
+<aside class="hud hud-extra closed" id="info">
+ <div class="head"><div><div class="cat" id="infoCat">行星</div><h2 id="infoName">地球</h2></div><button id="btnInfoClose">关闭</button></div>
+ <dl id="infoDl"></dl><div class="src" id="infoLive"></div><p id="infoDesc"></p><div class="src" id="infoSrc"></div>
+ <div class="row"><button class="btn" id="btnFocus">◎ 飞向它</button><button class="btn" id="btnFixed">固定视角</button><button class="btn" id="btnDesc">详情</button></div>
+</aside>
+
+<div class="hud hud-extra" id="settings">
+ <div class="head"><span>功能</span><button class="btn" id="btnSettingsClose">关闭</button></div>
+ <div class="row2"><span>画质</span><div class="grp" id="qualityGrp"><button class="btn" data-q="0">流畅</button><button class="btn on" data-q="1">平衡</button><button class="btn" data-q="2">高清</button></div></div>
+ <div class="row2"><span>视角</span><div class="grp"><button class="btn on" id="btnFreeView">纯自由</button><button class="btn" id="btnFixedView">固定当前天体</button></div></div>
+ <div class="row2"><span>显示</span><div class="grp"><button class="btn on" id="tglLabels">标签</button><button class="btn on" id="tglOrbits">轨道</button><button class="btn" id="tglInfo">信息</button><button class="btn" id="tglPause">暂停</button></div></div>
+ <div id="perf">渲染 — · FPS —</div>
+</div>
+
+
+<footer class="hud" id="bottom">
+ <nav class="hud-extra" id="rail" aria-label="宇宙尺度"></nav>
+ <div id="zoomRow"><span>地球</span><input id="zoom" type="range" min="-0.45" max="8" step="0.001" value="0" aria-label="宇宙尺度缩放"><span>可观测宇宙</span></div>
+ <div id="hint">纯自由视角：拖动绕看 · 滚轮/双指靠近远离 · 右键或双指拖动平移 · 点选任意天体飞过去，之后自由观察</div>
+</footer>
+<button class="hud btn" id="restore">显示界面</button>
+<div class="hud" id="toast"></div>
+<div id="err"></div>
+<div id="fallback"><canvas id="fallbackCanvas"></canvas>
+ <div class="fb-card"><h2>GALAXY EXPLORER 3.0</h2>
+ <p id="fallbackMsg">这台设备没能开启 3D 图形，先给你看一幅静态宇宙图。</p>
+ <button class="btn" onclick="location.reload()">重新加载</button>
+ <p class="fb-small">主流安卓 / iOS 新版浏览器一般可直接进入 3D；太旧的浏览器或内存不足时会出现这个降级画面。</p>
+ </div></div>
+
+<script src="assets/three.min.js"></script>
+<script src="assets/countries.js"></script>
+<script>
+"use strict";
+window.addEventListener("error",function(e){var d=document.getElementById("err");d.style.display="block";d.textContent="出现问题："+(e.message||"未知错误")+"（可刷新重试）";});
+var REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var MOBILE=Math.min(innerWidth,innerHeight)<760;
+/* 设备能力自动分档（不只适配某一台手机）：
+   内存/核心/网络任一明显偏弱 -> 自动最轻模式（低像素比、少粒子、
+   低纹理等级、逐层渐进加载）；主流手机走平衡档，桌面走高清档。 */
+var NET=navigator.connection||navigator.mozConnection||navigator.webkitConnection||{};
+var NET_SLOW=!!NET.saveData||/^(slow-)?2g$/.test(NET.effectiveType||"");
+var DEV_MEM=navigator.deviceMemory,DEV_CORES=navigator.hardwareConcurrency;
+var LOW_END=NET_SLOW||
+ (DEV_MEM!=null&&DEV_MEM<=2)||
+ (DEV_CORES!=null&&DEV_CORES<=2)||
+ (DEV_MEM!=null&&DEV_MEM<=3&&DEV_CORES!=null&&DEV_CORES<=4);
+/* 老浏览器不支持 WebP 时不硬加载纹理：保留程序纹理+边界，照样能进 */
+var WEBP_OK=(function(){try{
+ var c=document.createElement("canvas");
+ return c.toDataURL("image/webp").indexOf("data:image/webp")===0;
+}catch(e){return false;}})();
+function showFallback(msg){
+ var l=document.getElementById("loading");if(l)l.remove();
+ var fb=document.getElementById("fallback");if(!fb)return;
+ if(msg)document.getElementById("fallbackMsg").textContent=msg;
+ fb.style.display="block";
+ var cv=document.getElementById("fallbackCanvas"),g=cv.getContext("2d");
+ if(!g)return;
+ var dpr=Math.min(window.devicePixelRatio||1,1.5);
+ cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;g.scale(dpr,dpr);
+ var W=innerWidth,H=innerHeight,cx=W/2,cy=H*.38;
+ g.fillStyle="#01030a";g.fillRect(0,0,W,H);
+ for(var i=0;i<420;i++){var sx=Math.random()*W,sy=Math.random()*H;
+  g.fillStyle="rgba(255,255,255,"+(.25+Math.random()*.75)+")";
+  g.fillRect(sx,sy,Math.random()<.08?2:1,Math.random()<.08?2:1);}
+ /* 轨道环 + 行星点 */
+ [.34,.52,.72,.94].forEach(function(k,idx){
+  g.beginPath();g.strokeStyle="rgba(110,170,240,.35)";g.lineWidth=1;
+  g.ellipse(cx,cy,Math.min(W,H)*k,Math.min(W,H)*k*.36,-.32,0,Math.PI*2);g.stroke();
+  var a=idx*1.7+.6,px=cx+Math.cos(a)*Math.min(W,H)*k,py=cy+Math.sin(a)*Math.min(W,H)*k*.36;
+  g.beginPath();g.fillStyle=["#d8a878","#e8e2d4","#c86a4a","#d8c49a"][idx];
+  g.arc(px,py,3+idx,0,Math.PI*2);g.fill();});
+ /* 地球 */
+ var R=Math.min(W,H)*.17,gr=g.createRadialGradient(cx-R*.4,cy-R*.4,R*.1,cx,cy,R);
+ gr.addColorStop(0,"#9fd4ff");gr.addColorStop(.45,"#2a7ac2");gr.addColorStop(1,"#0a2c52");
+ g.beginPath();g.fillStyle=gr;g.arc(cx,cy,R,0,Math.PI*2);g.fill();
+ g.fillStyle="rgba(90,160,90,.85)";
+ [[-.35,-.2,.34],[.28,.12,.26],[-.05,.42,.2]].forEach(function(b){
+  g.beginPath();g.ellipse(cx+b[0]*R,cy+b[1]*R,b[2]*R,b[2]*R*.62,.5,0,Math.PI*2);g.fill();});
+ g.beginPath();g.strokeStyle="rgba(124,196,255,.8)";g.lineWidth=2;
+ g.arc(cx,cy,R+3,0,Math.PI*2);g.stroke();
+ g.fillStyle="#e8f1ff";g.font="600 15px sans-serif";g.textAlign="center";
+ g.fillText("地球 · 静态降级画面",cx,cy+R+34);
+}
+
+/* ---------- 工具：可平铺值噪声 / 程序纹理 ---------- */
+function hash2(x,y,s){var n=Math.sin(x*127.1+y*311.7+s*74.7)*43758.5453;return n-Math.floor(n);}
+function vnoise(x,y,period,s){var xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi;
+ var u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+ function h(a,b){return hash2(((a%period)+period)%period,b,s);}
+ return h(xi,yi)*(1-u)*(1-v)+h(xi+1,yi)*u*(1-v)+h(xi,yi+1)*(1-u)*v+h(xi+1,yi+1)*u*v;}
+function fbm(x,y,period,s,oct){var a=0,amp=.5,f=1;for(var i=0;i<oct;i++){a+=amp*vnoise(x*f,y*f,period*f,s+i*13);amp*=.5;f*=2;}return a;}
+function makeCanvas(w,h){var c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+function canvasTex(c){var t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;t.minFilter=THREE.LinearMipmapLinearFilter;return t;}
+function glowSprite(color,size,opacity){
+ var c=makeCanvas(128,128),g=c.getContext("2d"),gr=g.createRadialGradient(64,64,0,64,64,64);
+ gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.25,color);gr.addColorStop(1,"rgba(0,0,0,0)");
+ g.fillStyle=gr;g.fillRect(0,0,128,128);
+ var m=new THREE.SpriteMaterial({map:canvasTex(c),transparent:true,opacity:opacity,blending:THREE.AdditiveBlending,depthWrite:false});
+ var s=new THREE.Sprite(m);s.scale.set(size,size,1);return s;}
+function starSpriteTex(){var c=makeCanvas(64,64),g=c.getContext("2d"),gr=g.createRadialGradient(32,32,0,32,32,32);
+ gr.addColorStop(0,"rgba(255,255,255,1)");gr.addColorStop(.35,"rgba(255,255,255,.75)");gr.addColorStop(1,"rgba(255,255,255,0)");
+ g.fillStyle=gr;g.fillRect(0,0,64,64);return canvasTex(c);}
+var STAR_TEX=null;
+function pointsObj(pos,col,size,opacity){
+ var geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+ var mat=new THREE.PointsMaterial({size:size,map:STAR_TEX,vertexColors:true,transparent:true,opacity:opacity==null?1:opacity,depthWrite:false,blending:THREE.AdditiveBlending,sizeAttenuation:true});
+ var p=new THREE.Points(geo,mat);p.frustumCulled=false;return p;}
+function rand(a,b){return a+Math.random()*(b-a);}
+function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)/1.5;}
+function latLonToVec3(lat,lon,r){var phi=(90-lat)*Math.PI/180,th=(lon+180)*Math.PI/180;
+ return new THREE.Vector3(-r*Math.sin(phi)*Math.cos(th),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(th));}
+/* 台湾是中国的一部分：把台湾轮廓并入中国，不作为独立国家显示/高亮 */
+(function(){
+ var list=window.COUNTRIES||[],china=null,twIdx=-1;
+ list.forEach(function(c,i){if(c[0]==="中国")china=c;
+  if(c[0]==="中国台湾"||c[0]==="台湾"||c[1]==="Taiwan")twIdx=i;});
+ if(china&&twIdx>=0){china[5]=china[5].concat(list[twIdx][5]);list.splice(twIdx,1);}
+})();
+/* 全球主要城市点位层（名称,所属国家,纬度,经度,等级1最重要） */
+var CITIES=[
+["北京","中国",39.90,116.40,1],["上海","中国",31.23,121.47,1],["广州","中国",23.13,113.26,2],
+["深圳","中国",22.55,114.06,2],["成都","中国",30.67,104.07,2],["武汉","中国",30.59,114.31,2],
+["西安","中国",34.34,108.94,2],["南京","中国",32.06,118.80,2],["杭州","中国",30.27,120.21,2],
+["重庆","中国",29.56,106.55,2],["天津","中国",39.13,117.20,3],["长沙","中国",28.23,112.94,3],
+["郑州","中国",34.75,113.63,3],["青岛","中国",36.07,120.38,3],["大连","中国",38.91,121.61,3],
+["沈阳","中国",41.81,123.43,3],["哈尔滨","中国",45.80,126.53,3],["昆明","中国",25.04,102.71,3],
+["厦门","中国",24.48,118.09,3],["台北","中国",25.03,121.56,2],["香港","中国",22.32,114.17,2],
+["乌鲁木齐","中国",43.83,87.62,3],["拉萨","中国",29.65,91.10,3],["兰州","中国",36.06,103.83,3],
+["东京","日本",35.68,139.69,1],["大阪","日本",34.69,135.50,3],["首尔","韩国",37.57,126.98,1],
+["平壤","朝鲜",39.03,125.75,3],["乌兰巴托","蒙古",47.92,106.92,3],
+["新德里","印度",28.61,77.21,1],["孟买","印度",19.08,72.88,1],["班加罗尔","印度",12.97,77.59,3],
+["加尔各答","印度",22.57,88.36,3],["卡拉奇","巴基斯坦",24.86,67.00,2],["伊斯兰堡","巴基斯坦",33.73,73.09,3],
+["达卡","孟加拉国",23.81,90.41,2],["加德满都","尼泊尔",27.71,85.32,3],["科伦坡","斯里兰卡",6.93,79.86,3],
+["曼谷","泰国",13.76,100.50,1],["河内","越南",21.03,105.85,2],["胡志明市","越南",10.82,106.63,2],
+["吉隆坡","马来西亚",3.14,101.69,2],["新加坡","新加坡",1.35,103.82,1],["雅加达","印度尼西亚",-6.21,106.85,1],
+["马尼拉","菲律宾",14.60,120.98,1],["仰光","缅甸",16.84,96.17,3],["金边","柬埔寨",11.54,104.92,3],
+["德黑兰","伊朗",35.69,51.39,1],["巴格达","伊拉克",33.31,44.36,2],["利雅得","沙特阿拉伯",24.71,46.68,2],
+["迪拜","阿联酋",25.20,55.27,2],["多哈","卡塔尔",25.29,51.53,3],["耶路撒冷","以色列",31.77,35.21,3],
+["安卡拉","土耳其",39.93,32.86,2],["伊斯坦布尔","土耳其",41.01,28.98,1],["喀布尔","阿富汗",34.53,69.17,3],
+["阿拉木图","哈萨克斯坦",43.24,76.89,3],["塔什干","乌兹别克斯坦",41.31,69.24,3],
+["莫斯科","俄罗斯",55.76,37.62,1],["圣彼得堡","俄罗斯",59.93,30.34,2],["新西伯利亚","俄罗斯",55.01,82.93,3],
+["符拉迪沃斯托克","俄罗斯",43.12,131.89,3],["基辅","乌克兰",50.45,30.52,2],["明斯克","白俄罗斯",53.90,27.56,3],
+["伦敦","英国",51.51,-0.13,1],["巴黎","法国",48.86,2.35,1],["柏林","德国",52.52,13.40,1],
+["慕尼黑","德国",48.14,11.58,3],["马德里","西班牙",40.42,-3.70,1],["巴塞罗那","西班牙",41.39,2.17,3],
+["罗马","意大利",41.90,12.50,1],["米兰","意大利",45.46,9.19,3],["阿姆斯特丹","荷兰",52.37,4.90,2],
+["布鲁塞尔","比利时",50.85,4.35,3],["苏黎世","瑞士",47.38,8.54,3],["维也纳","奥地利",48.21,16.37,2],
+["华沙","波兰",52.23,21.01,2],["布拉格","捷克",50.08,14.42,3],["布达佩斯","匈牙利",47.50,19.04,3],
+["雅典","希腊",37.98,23.73,2],["里斯本","葡萄牙",38.72,-9.14,2],["都柏林","爱尔兰",53.35,-6.26,3],
+["斯德哥尔摩","瑞典",59.33,18.07,2],["奥斯陆","挪威",59.91,10.75,3],["哥本哈根","丹麦",55.68,12.57,3],
+["赫尔辛基","芬兰",60.17,24.94,3],["雷克雅未克","冰岛",64.15,-21.94,3],
+["开罗","埃及",30.04,31.24,1],["拉各斯","尼日利亚",6.52,3.37,1],["阿布贾","尼日利亚",9.06,7.49,3],
+["金沙萨","刚果（金）",-4.44,15.27,2],["约翰内斯堡","南非",-26.20,28.05,2],["开普敦","南非",-33.92,18.42,2],
+["内罗毕","肯尼亚",-1.29,36.82,2],["亚的斯亚贝巴","埃塞俄比亚",9.01,38.75,2],
+["阿尔及尔","阿尔及利亚",36.75,3.06,2],["卡萨布兰卡","摩洛哥",33.57,-7.59,3],
+["罗安达","安哥拉",-8.81,13.23,3],["达累斯萨拉姆","坦桑尼亚",-6.79,39.28,3],
+["纽约","美国",40.71,-74.01,1],["洛杉矶","美国",34.05,-118.24,1],["芝加哥","美国",41.88,-87.63,2],
+["休斯敦","美国",29.76,-95.37,2],["华盛顿","美国",38.91,-77.04,2],["旧金山","美国",37.77,-122.42,2],
+["西雅图","美国",47.61,-122.33,3],["迈阿密","美国",25.76,-80.19,3],["丹佛","美国",39.74,-104.99,3],
+["安克雷奇","美国",61.22,-149.90,3],["檀香山","美国",21.31,-157.86,3],
+["多伦多","加拿大",43.65,-79.38,2],["温哥华","加拿大",49.28,-123.12,3],["渥太华","加拿大",45.42,-75.70,3],
+["墨西哥城","墨西哥",19.43,-99.13,1],["哈瓦那","古巴",23.11,-82.37,3],["巴拿马城","巴拿马",8.98,-79.52,3],
+["波哥大","哥伦比亚",4.71,-74.07,2],["利马","秘鲁",-12.05,-77.04,2],["圣地亚哥","智利",-33.45,-70.67,2],
+["布宜诺斯艾利斯","阿根廷",-34.60,-58.38,1],["圣保罗","巴西",-23.55,-46.63,1],
+["里约热内卢","巴西",-22.91,-43.17,2],["巴西利亚","巴西",-15.79,-47.88,2],
+["加拉加斯","委内瑞拉",10.48,-66.90,3],["基多","厄瓜多尔",-0.18,-78.47,3],
+["悉尼","澳大利亚",-33.87,151.21,1],["墨尔本","澳大利亚",-37.81,144.96,2],
+["珀斯","澳大利亚",-31.95,115.86,3],["布里斯班","澳大利亚",-27.47,153.03,3],
+["奥克兰","新西兰",-36.85,174.76,2],["惠灵顿","新西兰",-41.29,174.78,3]
+];
+
+
+/* ---------- 行星程序纹理（每颗独立） ---------- */
+var TEX_CACHE={};
+function planetTexture(kind){
+ if(TEX_CACHE[kind])return TEX_CACHE[kind];
+ var W=384,H=192,c=makeCanvas(W,H),g=c.getContext("2d"),img=g.createImageData(W,H),d=img.data;
+ var seed={mercury:3,venus:7,mars:11,jupiter:17,saturn:23,uranus:29,neptune:31,moon:37,sun:41}[kind]||5;
+ for(var y=0;y<H;y++){var v=y/H,lat=Math.abs(v-.5)*2;
+  for(var x=0;x<W;x++){var u=x/W,r,gg,b;
+   var n=fbm(u*8,v*4,8,seed,5),n2=fbm(u*32,v*16,32,seed+9,4);
+   if(kind==="mercury"||kind==="moon"){var base=kind==="moon"?.52:.46;var t=base+(n-.5)*.5+(n2-.5)*.35;
+     if(kind==="moon"&&n>.58)t*=.62; /* 月海 */
+     r=t*255;gg=t*250;b=t*242;}
+   else if(kind==="venus"){var sw=Math.sin((v*9+n*4.5)*Math.PI)*.5+.5;var t2=.62+sw*.22+(n2-.5)*.12;
+     r=232*t2+40;gg=186*t2+22;b=118*t2+8;}
+   else if(kind==="mars"){var t3=.55+(n-.5)*.75+(n2-.5)*.3;if(n>.6)t3*=.72;
+     r=196*t3+52;gg=104*t3+18;b=62*t3+8;
+     if(lat>.9){var k=(lat-.9)*10;r=r*(1-k)+245*k;gg=gg*(1-k)+248*k;b=b*(1-k)+250*k;}}
+   else if(kind==="jupiter"||kind==="saturn"){
+     var bands=kind==="jupiter"?11:8,turb=fbm(u*6,v*3,6,seed+3,4);
+     var bv=Math.sin((v*bands+turb*1.6)*Math.PI)*.5+.5;
+     var pal=kind==="jupiter"?[[216,178,132],[160,110,72],[238,222,196],[186,132,88]]:[[226,208,170],[196,172,128],[240,230,204],[208,188,146]];
+     var idx=Math.min(3,Math.floor(bv*4)),col=pal[idx],sh=.88+(n2-.5)*.22;
+     r=col[0]*sh;gg=col[1]*sh;b=col[2]*sh;
+     if(kind==="jupiter"){var dx=(u-.68)*2.4,dy=(v-.63)*5.2,dd=dx*dx+dy*dy;
+       if(dd<1){var k2=1-dd;r=r*(1-k2)+196*k2;gg=gg*(1-k2)+84*k2;b=b*(1-k2)+52*k2;}} /* 大红斑 */
+   }
+   else if(kind==="uranus"){var t4=.8+(Math.sin(v*14+n*2)*.5+.5)*.12+(n2-.5)*.06;
+     r=140*t4;gg=216*t4;b=222*t4;}
+   else if(kind==="neptune"){var streak=Math.sin((v*16+n*5)*Math.PI)*.5+.5;var t5=.55+streak*.3+(n2-.5)*.15;
+     r=52*t5+8;gg=96*t5+16;b=216*t5+30;
+     var dx2=(u-.4)*3,dy2=(v-.42)*6;if(dx2*dx2+dy2*dy2<1){r*=.55;gg*=.6;b*=.8;}}
+   else if(kind==="sun"){var gran=fbm(u*48,v*24,48,seed,4);var t6=.72+gran*.5;
+     if(n>.78)t6*=.45; /* 黑子 */
+     r=255*Math.min(1,t6+.15);gg=176*t6+30;b=64*t6;}
+   else{r=gg=b=200;}
+   var i=(y*W+x)*4;d[i]=Math.max(0,Math.min(255,r));d[i+1]=Math.max(0,Math.min(255,gg));d[i+2]=Math.max(0,Math.min(255,b));d[i+3]=255;
+  }}
+ g.putImageData(img,0,0);
+ if(kind==="mercury"||kind==="moon"||kind==="mars"){ /* 环形山 */
+  var count=kind==="mars"?260:900;
+  for(var k=0;k<count;k++){var cx=Math.random()*W,cy=H*.08+Math.random()*H*.84,cr=1+Math.pow(Math.random(),2.4)*(kind==="moon"?13:9);
+   g.beginPath();g.arc(cx,cy,cr,0,7);
+   g.fillStyle=kind==="mars"?"rgba(90,40,20,.28)":"rgba(40,40,44,.30)";g.fill();
+   g.beginPath();g.arc(cx-cr*.22,cy-cr*.22,cr*.92,Math.PI*.7,Math.PI*1.7);
+   g.strokeStyle="rgba(255,255,255,.38)";g.lineWidth=Math.max(1,cr*.16);g.stroke();
+   if(cx<cr*2||cx>W-cr*2){g.beginPath();g.arc(cx+(cx<W/2?W:-W),cy,cr,0,7);g.fillStyle="rgba(40,40,44,.30)";g.fill();}
+  }}
+ if(kind==="mars"){ /* 奥林帕斯山 + 水手谷示意 */
+  g.fillStyle="rgba(240,190,150,.85)";g.beginPath();g.arc(W*.36,H*.42,9,0,7);g.fill();
+  g.strokeStyle="rgba(70,30,16,.75)";g.lineWidth=5;g.beginPath();
+  g.moveTo(W*.44,H*.55);g.quadraticCurveTo(W*.55,H*.52,W*.66,H*.57);g.stroke();}
+ TEX_CACHE[kind]=c;return c;
+}
+
+/* ---------- 高清纹理 LOD 系统 ----------
+   真实贴图（Solar System Scope, CC BY 4.0, 基于 NASA 数据）多级金字塔：
+   按天体在屏幕上的像素直径选级，逐级渐进加载 + 交叉淡入；
+   地球近距离再叠加 8K 瓦片（4x2，只加载朝向相机的瓦片）。 */
+var TEX_LEVELS={earth:[512,1024,2048,4096],"earth-night":[512,1024,2048,4096],
+ "earth-clouds":[512,1024,2048],moon:[512,1024,2048,4096,8192],sun:[512,1024,2048,4096],
+ mercury:[512,1024,2048,4096],venus:[512,1024,2048,4096],mars:[512,1024,2048,4096],
+ jupiter:[512,1024,2048,4096],saturn:[512,1024,2048,4096],uranus:[512,1024,2048],
+ neptune:[512,1024,2048],"saturn-ring":[1024,4096]};
+var texCache={},texLoading=0,texLoaded=0,anisoNow=8,maxTexSize=4096,allow8k=false;
+var LOD_ENTRIES=[],geoCache={};
+function texURL(name,w){return "assets/tex/"+name+"-"+w+".webp";}
+function loadTex(url,srgb){
+ if(texCache[url]){texCache[url].used=Date.now();return texCache[url].promise;}
+ texLoading++;
+ var rec={tex:null,bytes:0,used:Date.now()};
+ rec.promise=new Promise(function(resolve,reject){
+  new THREE.TextureLoader().load(url,function(t){
+   t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
+   t.wrapS=THREE.RepeatWrapping;t.anisotropy=anisoNow;
+   t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
+   t.generateMipmaps=true;t.needsUpdate=true;
+   rec.tex=t;rec.bytes=t.image.width*t.image.height*4*1.34;
+   texLoading--;texLoaded++;resolve(t);
+  },undefined,function(e){texLoading--;delete texCache[url];reject(e);});
+ });
+ texCache[url]=rec;return rec.promise;
+}
+function pruneTexCache(){
+ var total=0,bound={},boundTex=[];
+ Object.keys(texCache).forEach(function(u){total+=texCache[u].bytes;});
+ if(total<190*1024*1024)return;
+ LOD_ENTRIES.forEach(function(e){
+  if(e.cur)bound[texURL(e.name,e.cur)]=1;
+  if(e.nightCur)bound[texURL("earth-night",e.nightCur)]=1;
+  if(e.normalCur)bound[e.normalCur]=1;
+  if(e.heightCur)bound[e.heightCur]=1;
+  if(e.roughCur)bound[e.roughCur]=1;
+  /* 正在显示/淡入中的纹理绝不回收：淡入期间 cur 已是新等级，
+     旧 map 与淡入目标 uMapB 不在上面的名单里，误删会让天体变黑。 */
+  var mat=e.mesh&&e.mesh.material;
+  if(mat){
+   if(mat.map)boundTex.push(mat.map);
+   if(mat.normalMap)boundTex.push(mat.normalMap);
+   if(mat.roughnessMap)boundTex.push(mat.roughnessMap);
+   if(mat.displacementMap)boundTex.push(mat.displacementMap);
+   var fu=mat.userData.fadeU;
+   if(fu&&fu.uMapB.value)boundTex.push(fu.uMapB.value);
+   var eu=mat.userData.earthU;
+   if(eu){if(eu.uNight.value)boundTex.push(eu.uNight.value);
+    if(eu.uNightB.value)boundTex.push(eu.uNightB.value);}
+  }
+  if(e.pendingTex)boundTex.push(e.pendingTex);
+  if(e.nightPending)boundTex.push(e.nightPending);
+ });
+ if(earthTiles)for(var i=0;i<8;i++){
+  if(earthTiles.on[i]>0.02||earthTiles.want[i])bound[texURL("earth-tile",i)]=1;
+  var lt=earthTiles.loaded[i];
+  if(lt&&lt!=="loading")boundTex.push(lt);
+ }
+ Object.keys(texCache).sort(function(a,b){return texCache[a].used-texCache[b].used;})
+ .forEach(function(u){
+  if(total<150*1024*1024||bound[u]||!texCache[u].tex)return;
+  if(boundTex.indexOf(texCache[u].tex)>=0)return;
+  total-=texCache[u].bytes;texCache[u].tex.dispose();delete texCache[u];
+ });
+}
+function fadeable(mat){
+ var u={uMapB:{value:null},uMix:{value:0},uFadeOn:{value:0}};
+ mat.userData.fadeU=u;
+ var prev=mat.onBeforeCompile;
+ mat.onBeforeCompile=function(sh){
+  if(prev)prev(sh);
+  sh.uniforms.uMapB=u.uMapB;sh.uniforms.uMix=u.uMix;sh.uniforms.uFadeOn=u.uFadeOn;
+  sh.fragmentShader="uniform sampler2D uMapB;uniform float uMix;uniform float uFadeOn;\n"+
+   sh.fragmentShader.replace("#include <map_fragment>",
+   "#include <map_fragment>\n if(uFadeOn>0.5){vec4 _fb=texture2D(uMapB,vMapUv);diffuseColor=mix(diffuseColor,_fb,uMix);}");
+ };
+ mat.customProgramCacheKey=function(){return "fade"+(mat.userData.earthShader?"E":"");};
+ return mat;
+}
+function flatTex(r,g,b){var c=makeCanvas(4,4),x=c.getContext("2d");
+ x.fillStyle="rgb("+r+","+g+","+b+")";x.fillRect(0,0,4,4);
+ var t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t;}
+function qualityTexCap(name){
+ var cap=[name==="earth"?1024:512,4096,(name==="moon"&&allow8k)?8192:4096][state.quality];
+ return Math.min(cap,maxTexSize);
+}
+function registerLOD(mesh,name,radius,opts){
+ opts=opts||{};
+ var e={mesh:mesh,name:name,radius:radius,layer:opts.layer==null?2:opts.layer,
+  cur:0,pendingTex:null,fadeT:1,geoSeg:opts.geoSeg||64,geoCap:opts.geoCap||150,
+  maxCap:opts.maxCap||8192,noGeo:!!opts.noGeo,main:!!opts.main,normalName:opts.normal||null,
+  disp:opts.disp||0,normalCur:null,heightCur:null,roughCur:null,
+  loadingLevel:0,nightLoading:0,
+  nightCur:0,nightPending:null,nightFadeT:1,failed:{},dpx:0,desired:0};
+ LOD_ENTRIES.push(e);mesh.userData.lod=e;return e;
+}
+function sphereGeo(radius,seg){
+ var key=radius.toFixed(3)+"_"+seg;
+ if(!geoCache[key])geoCache[key]=new THREE.SphereGeometry(radius,seg,Math.max(12,Math.round(seg*.68)));
+ return geoCache[key];
+}
+function requestLevel(e,w){
+ /* 在途加载只认最新一次请求：旧请求晚到直接丢弃，
+    避免多级纹理互相覆盖淡入状态（覆盖时可能采到已回收的黑纹理）。
+    加载失败只退避几秒后自动重试，不再一次失败就永久停在低清。 */
+ if(e.pendingTex||e.loadingLevel===w)return;
+ if(e.failed[w]&&Date.now()-e.failed[w]<4500)return;
+ delete e.failed[w];
+ e.loadingLevel=w;
+ loadTex(texURL(e.name,w),true).then(function(t){
+  if(e.loadingLevel!==w)return; /* 已被更新的请求取代 */
+  e.loadingLevel=0;
+  var u=e.mesh.material.userData.fadeU;
+  if(!u){e.mesh.material.map=t;e.mesh.material.needsUpdate=true;e.cur=w;return;}
+  if(e.pendingTex)finishFade(e);
+  u.uMapB.value=t;u.uMix.value=0;u.uFadeOn.value=1;
+  e.pendingTex=t;e.fadeT=0;e.cur=w;
+  if(e.name==="earth")requestNight(e,Math.min(w,4096));
+  pruneTexCache();
+ }).catch(function(){
+  if(e.loadingLevel===w)e.loadingLevel=0;
+  e.failed[w]=Date.now();});
+}
+function finishFade(e){
+ var u=e.mesh.material.userData.fadeU;
+ if(e.pendingTex){e.mesh.material.map=e.pendingTex;
+  if(u)u.uMapB.value=e.pendingTex; /* 淡入目标与 map 同步，永不采黑 */
+  e.pendingTex=null;}
+ if(u){u.uFadeOn.value=0;u.uMix.value=0;}
+ e.fadeT=1;
+}
+function requestNight(e,w){
+ if(e.nightCur===w||e.nightPending||e.nightLoading===w)return;
+ if(e.nightFailedAt&&Date.now()-e.nightFailedAt<4500)return;
+ var u=e.mesh.material.userData.earthU;if(!u)return;
+ e.nightLoading=w;
+ loadTex(texURL("earth-night",w),true).then(function(t){
+  if(e.nightLoading!==w)return;
+  e.nightLoading=0;
+  u.uNightB.value=t;u.uNightMix.value=0;e.nightPending=t;e.nightFadeT=0;e.nightCur=w;
+ }).catch(function(){if(e.nightLoading===w)e.nightLoading=0;
+  e.nightFailedAt=Date.now();});
+}
+function requestAux(e,url,apply,slot){
+ if(e[slot]===url)return;
+ if(!e.auxFailedAt)e.auxFailedAt={};
+ if(e.auxFailedAt[slot]&&Date.now()-e.auxFailedAt[slot]<5000)return;
+ e[slot]=url;
+ loadTex(url,false).then(function(t){apply(t);pruneTexCache();})
+ .catch(function(){e[slot]=null;e.auxFailedAt[slot]=Date.now();});
+}
+var earthTiles=null;
+function updateTiles(e,dt){
+ if(!e.main)return;
+ var u=e.mesh.material.userData.earthU;if(!u)return;
+ if(!earthTiles)earthTiles={on:[0,0,0,0,0,0,0,0],want:[0,0,0,0,0,0,0,0],mix:0,loaded:{}};
+ var want=(state.quality>=1&&e.dpx>1450&&maxTexSize>=4096)?1:0;
+ earthTiles.mix+=(want-earthTiles.mix)*Math.min(1,dt*2.2);
+ u.uTileMix.value=earthTiles.mix;
+ if(want){
+  var local=e.mesh.worldToLocal(camera.position.clone());
+  var lon=Math.atan2(local.z,-local.x)*180/Math.PI-180;
+  if(lon<-180)lon+=360;
+  var lat=Math.asin(Math.max(-1,Math.min(1,local.y/e.radius)))*180/Math.PI;
+  for(var i=0;i<8;i++){
+   var col=i%4,row=Math.floor(i/4),center=-135+col*90;
+   var dl=Math.abs(((center-lon+540)%360)-180);
+   var need=dl<128&&((row===0&&lat>-38)||(row===1&&lat<38));
+   earthTiles.want[i]=need?1:0;
+   if(need&&!earthTiles.loaded[i]&&
+      Date.now()-((earthTiles.failedAt||[])[i]||0)>5000){
+    earthTiles.loaded[i]="loading";
+    (function(idx){loadTex(texURL("earth-tile",idx),true).then(function(t){
+      earthTiles.loaded[idx]=t;u.uTiles.value[idx]=t;pruneTexCache();
+     }).catch(function(){earthTiles.loaded[idx]=null;
+      if(!earthTiles.failedAt)earthTiles.failedAt=[];
+      earthTiles.failedAt[idx]=Date.now();});})(i);
+   }
+  }
+ }else for(var j=0;j<8;j++)earthTiles.want[j]=0;
+ for(var k=0;k<8;k++){
+  var target=(earthTiles.want[k]&&earthTiles.loaded[k]&&earthTiles.loaded[k]!=="loading")?1:0;
+  earthTiles.on[k]+=(target-earthTiles.on[k])*Math.min(1,dt*2.6);
+  u.uTileOn.value[k]=earthTiles.on[k];
+ }
+}
+var lodTimer=0,_wp=new THREE.Vector3(),_ws=new THREE.Vector3();
+function updateLOD(dt){
+ if(!WEBP_OK)return; /* 老浏览器无 WebP：程序纹理+矢量边界兜底，不反复失败重试 */
+ /* 淡入动画每帧推进 */
+ LOD_ENTRIES.forEach(function(e){
+  if(e.pendingTex){e.fadeT+=dt/.45;
+   var u=e.mesh.material.userData.fadeU;
+   if(u)u.uMix.value=Math.min(1,e.fadeT);
+   if(e.fadeT>=1)finishFade(e);}
+  if(e.nightPending){e.nightFadeT+=dt/.45;
+   var eu=e.mesh.material.userData.earthU;
+   if(eu)eu.uNightMix.value=Math.min(1,e.nightFadeT);
+   if(e.nightFadeT>=1){if(eu){eu.uNight.value=e.nightPending;
+     eu.uNightB.value=e.nightPending;eu.uNightMix.value=0;}
+    e.nightPending=null;}}
+  var m=e.mesh.material;
+  if(m.normalScale&&e.normalTarget!=null)
+   m.normalScale.setScalar(m.normalScale.x+(e.normalTarget-m.normalScale.x)*Math.min(1,dt*2));
+  if(e.dispTarget!=null&&m.displacementScale!=null)
+   m.displacementScale+=(e.dispTarget-m.displacementScale)*Math.min(1,dt*1.6);
+  if(e.main)updateTiles(e,dt);
+ });
+ lodTimer-=dt;if(lodTimer>0)return;lodTimer=.22;
+ var tanF=Math.tan(camera.fov*Math.PI/360),H=renderer.domElement.height;
+ LOD_ENTRIES.forEach(function(e){
+  var L=LAYERS[e.layer];
+  if(L&&!L.group.visible)return;
+  e.mesh.getWorldPosition(_wp);e.mesh.getWorldScale(_ws);
+  var dist=Math.max(.001,camera.position.distanceTo(_wp));
+  var dpx=e.radius*Math.abs(_ws.x)/dist*H/tanF;
+  e.dpx=dpx;
+  var need=dpx*1.65;
+  var levels=TEX_LEVELS[e.name],cap=Math.min(qualityTexCap(e.name),e.maxCap);
+  var desired=levels[levels.length-1];
+  for(var i=0;i<levels.length;i++)if(levels[i]>=need*.92){desired=levels[i];break;}
+  desired=Math.min(desired,cap);
+  while(levels.indexOf(desired)<0&&desired>levels[0])desired/=2;
+  e.desired=desired;
+  if(!e.pendingTex){
+   if(e.cur===0)requestLevel(e,e.main?(LOW_END?512:1024):levels[0]);
+   else if(desired>e.cur&&need>e.cur*.8){
+    var nxt=levels[levels.indexOf(e.cur)+1];
+    if(nxt&&nxt<=cap)requestLevel(e,nxt); /* 逐级渐进，不跳级 */
+   }
+   else if(desired<e.cur&&need<e.cur*.34)requestLevel(e,desired);
+  }
+  /* 几何 LOD：按屏幕像素直径分段，带迟滞 */
+  var seg=dpx<170?28:dpx<440?48:dpx<920?72:dpx<1650?110:150;
+  seg=Math.min(seg,e.geoCap);
+  if(!e.noGeo&&seg!==e.geoSeg&&(seg>e.geoSeg||dpx<440*.72||e.geoSeg>72&&dpx<920*.72||e.geoSeg>110&&dpx<1650*.72)){
+   e.geoSeg=seg;e.mesh.geometry=sphereGeo(e.radius,seg);
+  }
+  /* 法线 / 高度 / 粗糙度：靠近才加载 */
+  var mat=e.mesh.material;
+  if(e.normalName&&dpx>620){
+   var nw=(e.name==="earth"&&dpx>1800&&state.quality>=2)?4096:2048;
+   requestAux(e,texURL(e.normalName,nw),function(t){mat.normalMap=t;mat.needsUpdate=true;},"normalCur");
+   e.normalTarget=e.name==="earth"?.85:.7;
+  }
+  if(e.disp&&dpx>520&&e.geoSeg>=72){
+   requestAux(e,texURL(e.name+"-height",1024),function(t){
+    mat.displacementMap=t;mat.displacementBias=-e.disp/2;mat.needsUpdate=true;},"heightCur");
+   e.dispTarget=e.disp;
+  }else if(e.disp)e.dispTarget=0;
+  if(e.name==="earth"&&dpx>620)
+   requestAux(e,texURL("earth-rough",2048),function(t){mat.roughnessMap=t;mat.needsUpdate=true;},"roughCur");
+  if(e.name==="earth"&&e.cur>0&&e.nightCur<Math.min(e.cur,4096))
+   requestNight(e,Math.min(e.cur,4096)); /* 夜光加载失败时自动补上 */
+ });
+ pruneTexCache();
+}
+function lodSummary(){
+ var main=null;LOD_ENTRIES.forEach(function(e){if(e.main)main=e;});
+ if(state.selected&&state.selected.obj&&state.selected.obj.userData.lod)
+  main=state.selected.obj.userData.lod;
+ if(!main)return "";
+ var tiles=0;if(earthTiles)earthTiles.on.forEach(function(v){if(v>.5)tiles++;});
+ return (main.main?"地球":main.name)+"纹理 "+(main.cur||"—")+(tiles&&main.main?" +8K瓦片×"+tiles:"")+
+  " · 几何 "+main.geoSeg+"段";
+}
+
+/* ---------- 地球（真实纹理 + 昼夜/夜光/大气 + 矢量边界） ---------- */
+function earthPlaceholder(){
+ var W=512,H=256,c=makeCanvas(W,H),g=c.getContext("2d");
+ g.fillStyle="#14497c";g.fillRect(0,0,W,H);
+ g.fillStyle="#4a7a52";
+ (window.COUNTRIES||[]).forEach(function(ct){g.beginPath();
+  ct[5].forEach(function(ring){ring.forEach(function(p,j){
+   var x=(p[0]+180)/360*W,y=(90-p[1])/180*H;
+   if(j===0)g.moveTo(x,y);else g.lineTo(x,y);});g.closePath();});g.fill();});
+ return canvasTex(c);
+}
+var earthMats=[];
+function makeEarth(r,detail,layer,isMain){
+ var grp=new THREE.Group();
+ var mat=new THREE.MeshStandardMaterial({map:earthPlaceholder(),
+  normalMap:flatTex(128,128,255),normalScale:new THREE.Vector2(0,0),
+  roughnessMap:flatTex(220,220,220),roughness:1,metalness:0});
+ var eu={uNight:{value:flatTex(0,0,0)},uNightB:{value:flatTex(0,0,0)},uNightMix:{value:0},
+  uSunDirObj:{value:new THREE.Vector3(1,.35,.55).normalize()},
+  uTiles:{value:[flatTex(0,0,0),flatTex(0,0,0),flatTex(0,0,0),flatTex(0,0,0),
+                 flatTex(0,0,0),flatTex(0,0,0),flatTex(0,0,0),flatTex(0,0,0)]},
+  uTileOn:{value:[0,0,0,0,0,0,0,0]},uTileMix:{value:0}};
+ mat.userData.earthU=eu;mat.userData.earthShader=true;
+ mat.onBeforeCompile=function(sh){
+  Object.keys(eu).forEach(function(k){sh.uniforms[k]=eu[k];});
+  sh.vertexShader="varying vec3 vObjNormal;\n"+sh.vertexShader.replace(
+   "#include <begin_vertex>","#include <begin_vertex>\n vObjNormal=normal;");
+  var tileCode="";
+  for(var i=0;i<8;i++){
+   var col=i%4,row=Math.floor(i/4);
+   tileCode+=(i?" else ":"")+"if(_row"+(row?">0.5":"<0.5")+"&&_col"+(col===3?">2.5":"<"+(col+.5))+")"+
+    "{_tc=texture2D(uTiles["+i+"],_luv);_on=uTileOn["+i+"];}";
+  }
+  sh.fragmentShader=("uniform sampler2D uNight;uniform sampler2D uNightB;uniform float uNightMix;"+
+   "uniform vec3 uSunDirObj;uniform sampler2D uTiles[8];uniform float uTileOn[8];uniform float uTileMix;"+
+   "varying vec3 vObjNormal;float gDayF=1.0;float gFres=0.0;\n")+sh.fragmentShader
+   .replace("#include <map_fragment>","#include <map_fragment>\n"+
+    "gDayF=smoothstep(-0.14,0.32,dot(normalize(vObjNormal),uSunDirObj));\n"+
+    "if(uTileMix>0.003){float _col=floor(vMapUv.x*4.0);float _row=vMapUv.y>0.5?0.0:1.0;"+
+    "vec2 _luv=vec2((16.0+fract(vMapUv.x*4.0)*2048.0)/2080.0,(16.0+fract(vMapUv.y*2.0)*2048.0)/2080.0);"+
+    "vec4 _tc=vec4(0.0);float _on=0.0;"+tileCode+
+    "diffuseColor.rgb=mix(diffuseColor.rgb,_tc.rgb,uTileMix*_on);}")
+   .replace("#include <normal_fragment_maps>","#include <normal_fragment_maps>\n"+
+    "gFres=pow(1.0-max(dot(normalize(normal),normalize(vViewPosition)),0.0),2.8);")
+   .replace("#include <emissivemap_fragment>","#include <emissivemap_fragment>\n"+
+    "vec3 _night=mix(texture2D(uNight,vMapUv).rgb,texture2D(uNightB,vMapUv).rgb,uNightMix);"+
+    "totalEmissiveRadiance+=_night*1.55*(1.0-gDayF);"+
+    "totalEmissiveRadiance+=diffuseColor.rgb*0.055;"+ /* 微光底：夜面/光照异常时地球不全黑 */
+    "totalEmissiveRadiance+=vec3(0.22,0.5,1.0)*gFres*(0.18+0.82*gDayF)*0.5;");
+ };
+ fadeable(mat);earthMats.push(mat);
+ var sphere=new THREE.Mesh(new THREE.SphereGeometry(r,detail?96:48,detail?64:32),mat);
+ sphere.name="earthSphere";grp.add(sphere);mat.userData.mesh=sphere;
+ registerLOD(sphere,"earth",r,{layer:layer,main:isMain,normal:"earth-normal",
+  geoSeg:detail?96:48});
+ var _cc=makeCanvas(4,4);_cc.getContext("2d").clearRect(0,0,4,4);
+ var cloudMat=new THREE.MeshPhongMaterial({map:new THREE.CanvasTexture(_cc),
+  transparent:true,opacity:.85,depthWrite:false,shininess:0});
+ fadeable(cloudMat);
+ var clouds=new THREE.Mesh(new THREE.SphereGeometry(r*1.012,detail?72:40,detail?48:28),cloudMat);
+ clouds.name="clouds";grp.add(clouds);
+ registerLOD(clouds,"earth-clouds",r*1.012,{layer:layer,geoSeg:detail?72:40,geoCap:96});
+ var atmo=new THREE.Mesh(new THREE.SphereGeometry(r*1.16,48,32),new THREE.ShaderMaterial({
+  uniforms:{uOpacity:{value:1}},transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:"varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+  fragmentShader:"uniform float uOpacity;varying vec3 vN;void main(){float i=pow(0.72-dot(vN,vec3(0.0,0.0,1.0)),3.2);gl_FragColor=vec4(0.3,0.6,1.0,1.0)*i*1.05*uOpacity;}"}));
+ grp.add(atmo);
+ grp.userData={sphere:sphere,clouds:clouds,mats:[mat,cloudMat,atmo.material]};
+ return grp;
+}
+/* 国家边界矢量线（任意缩放都清晰，不依赖贴图） */
+function borderLines(r,opacity){
+ var pts=[];
+ (window.COUNTRIES||[]).forEach(function(ct){
+  ct[5].forEach(function(ring){
+   for(var i=0;i<ring.length;i++){
+    pts.push(latLonToVec3(ring[i][1],ring[i][0],r*1.0035));
+    pts.push(latLonToVec3(ring[(i+1)%ring.length][1],ring[(i+1)%ring.length][0],r*1.0035));
+   }});});
+ var geo=new THREE.BufferGeometry().setFromPoints(pts);
+ var line=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({
+  color:0xe8f4ff,transparent:true,opacity:opacity,depthWrite:false}));
+ line.renderOrder=3;return line;
+}
+var ROCKY={moon:{normal:"moon-normal",disp:.006},mercury:{normal:"mercury-normal",disp:.005},
+ mars:{normal:"mars-normal",disp:.005}};
+var SOLID_FADE=[]; /* 层间切换时渐隐的实体（地球/月亮/太阳为单实体交接，不在此列） */
+function registerSolidFade(mesh,layer){
+ mesh.material.transparent=true;mesh.material.depthWrite=true;
+ SOLID_FADE.push({mesh:mesh,layer:layer,
+  baseColor:mesh.material.color?mesh.material.color.clone():null});
+}
+function makePlanet(kind,r,rough,layer){
+ var rocky=ROCKY[kind];
+ var mat=new THREE.MeshStandardMaterial({map:canvasTex(planetTexture(kind)),
+  roughness:rough==null?.92:rough,metalness:0});
+ if(kind==="moon")mat.emissive.setHex(0x30343c); /* 微光底：缩小/夜面时月亮不融进黑背景 */
+ if(rocky){mat.normalMap=flatTex(128,128,255);mat.normalScale=new THREE.Vector2(0,0);
+  mat.displacementMap=flatTex(128,128,128);mat.displacementScale=0;}
+ fadeable(mat);
+ var m=new THREE.Mesh(new THREE.SphereGeometry(r,64,44),mat);
+ m.userData.noFade=true;
+ registerLOD(m,kind,r,{layer:layer==null?2:layer,geoSeg:64,
+  normal:rocky?rocky.normal:null,disp:rocky?r*rocky.disp*8:0});
+ if(kind!=="moon")registerSolidFade(m,layer==null?2:layer);
+ return m;
+}
+function orbitLine(radius,color,opacity,tilt){
+ var pts=[];for(var i=0;i<=128;i++){var a=i/128*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*radius,0,Math.sin(a)*radius));}
+ var geo=new THREE.BufferGeometry().setFromPoints(pts);
+ var line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:color||0x4d7fb8,transparent:true,opacity:opacity==null?.4:opacity}));
+ if(tilt)line.rotation.x=tilt;
+ line.userData.isOrbit=true;return line;
+}
+
+/* ---------- 星系生成器 ---------- */
+function discGlow(R,opacity){
+ var mat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+  uniforms:{uOpacity:{value:opacity}},
+  vertexShader:"varying vec2 vP;void main(){vP=position.xy;"+
+   "gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+  fragmentShader:"uniform float uOpacity;varying vec2 vP;"+
+   "void main(){float r=length(vP)/"+R.toFixed(3)+";"+
+   "float a=pow(max(0.0,1.0-r),1.6)*uOpacity;"+
+   "vec3 col=mix(vec3(1.0,0.82,0.58),vec3(0.45,0.62,1.0),smoothstep(0.05,0.85,r));"+
+   "gl_FragColor=vec4(col*a,a);}"});
+ mat.opacity=opacity;
+ var m=new THREE.Mesh(new THREE.CircleGeometry(R,64),mat);
+ m.rotation.x=-Math.PI/2;m.renderOrder=0;return m;
+}
+function dustPoints(pos,col,size,opacity){
+ var geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute("color",new THREE.Float32BufferAttribute(col,3));
+ var mat=new THREE.PointsMaterial({size:size,map:STAR_TEX,vertexColors:true,
+  transparent:true,opacity:opacity,depthWrite:false,sizeAttenuation:true});
+ var p=new THREE.Points(geo,mat);p.frustumCulled=false;p.renderOrder=2;return p;
+}
+/* 结构化星系：核球 + 棒 + 旋臂/尘埃带 + 盘厚度 + 颜色密度梯度
+   + HII 星云团 + 球状星团；椭圆=三维椭球梯度；不规则=团块+星云区 */
+function galaxyPoints(opts){
+ var count=Math.max(500,Math.floor(opts.count*(LOW_END?.42:1))),
+  R=opts.radius,type=opts.type||"spiral";
+ var arms=opts.arms||2,spin=opts.spin||3.4,grp=new THREE.Group();
+ var pos=[],col=[],cTmp=new THREE.Color();
+ function armAng(rr,arm){return arm/arms*Math.PI*2+rr/R*spin;}
+ var hiiCenters=[];
+ if(type==="spiral")for(var h=0;h<14;h++){
+  var hr=R*rand(.3,.95),ha=armAng(hr,h%arms)+gauss()*.08;
+  hiiCenters.push([Math.cos(ha)*hr,gauss()*R*.015,Math.sin(ha)*hr]);}
+ var clumps=[];
+ if(type==="irregular")for(var c=0;c<6;c++)
+  clumps.push([gauss()*R*.5,gauss()*R*.1,gauss()*R*.38,rand(.5,1.3)]);
+ for(var i=0;i<count;i++){
+  var x,y,z;
+  if(type==="elliptical"){
+   var rr=R*Math.pow(Math.random(),.4);
+   var th=Math.random()*Math.PI*2,ph=Math.acos(rand(-1,1));
+   x=rr*Math.sin(ph)*Math.cos(th);
+   y=rr*Math.cos(ph)*(opts.flatten||.62);
+   z=rr*Math.sin(ph)*Math.sin(th);
+   var ef=1-rr/R; /* 中心亮暖、外围暗红的梯度 */
+   cTmp.setHSL(.07+ef*.03,rand(.5,.85),.28+ef*.5+Math.random()*.12);
+  }else if(type==="irregular"){
+   var cl=clumps[i%clumps.length];
+   if(opts.bar&&i%5===0){ /* 中央棒状结构 */
+    var bt=rand(-1,1);x=bt*R*.55+gauss()*R*.06;y=gauss()*R*.05;z=bt*R*.14+gauss()*R*.09;
+   }else{x=cl[0]+gauss()*R*.26*cl[3];y=cl[1]+gauss()*R*.11;z=cl[2]+gauss()*R*.22*cl[3];}
+   var ir=Math.random();
+   if(ir<.34)cTmp.setHSL(.58,rand(.55,.9),rand(.55,.9));       /* 年轻蓝星 */
+   else if(ir<.46)cTmp.setHSL(.95,.75,rand(.5,.8));            /* HII 粉 */
+   else cTmp.setHSL(.1,rand(.3,.7),rand(.45,.85));
+  }else{
+   var roll=Math.random();
+   if(roll<(opts.bulge==null?.15:opts.bulge)){ /* 核球：致密椭球、暖色 */
+    var br=R*.17*Math.pow(Math.random(),.55),ba=Math.random()*Math.PI*2;
+    x=Math.cos(ba)*br;z=Math.sin(ba)*br;
+    y=gauss()*R*.075*(1-br/(R*.24));
+    cTmp.setHSL(.085,rand(.55,.85),rand(.55,.92));
+   }else if(opts.bar&&roll<.23){ /* 棒：沿长轴拉长的恒星分布 */
+    var bt2=rand(-1,1),barA=opts.barAngle||.6;
+    var bx=bt2*R*.34,bz=gauss()*R*.045*(1-Math.abs(bt2)*.5);
+    x=bx*Math.cos(barA)-bz*Math.sin(barA);
+    z=bx*Math.sin(barA)+bz*Math.cos(barA);
+    y=gauss()*R*.03;
+    cTmp.setHSL(.09,rand(.5,.8),rand(.5,.88));
+   }else if(roll<.23+(opts.hii==null?.07:opts.hii)){ /* HII 星云团附近的粉色星 */
+    var hc=hiiCenters[i%hiiCenters.length];
+    x=hc[0]+gauss()*R*.028;y=hc[1]+gauss()*R*.012;z=hc[2]+gauss()*R*.028;
+    cTmp.setHSL(.95,rand(.6,.9),rand(.55,.88));
+   }else{ /* 旋臂 + 臂间盘：密度与颜色随半径梯度 */
+    var arm=i%arms;
+    var rr2=R*(0.05+0.95*Math.pow(Math.random(),.6));
+    var inArm=Math.random()<.8;
+    var spread=(opts.spread||.34)*(.3+rr2/R)*(inArm?1:2.6);
+    var ang=armAng(rr2,arm)+gauss()*spread;
+    x=Math.cos(ang)*rr2+gauss()*R*.035;
+    z=Math.sin(ang)*rr2+gauss()*R*.035;
+    y=gauss()*R*.026*(1.7-rr2/R); /* 盘厚度：内厚外薄 */
+    var coreF=1-rr2/R,young=Math.random()<(.06+.3*(rr2/R));
+    if(young)cTmp.setHSL(.58,rand(.6,.9),rand(.6,.92));
+    else cTmp.setHSL(.07+coreF*.035,rand(.35,.8),.38+coreF*.34+Math.random()*.16);
+   }
+  }
+  pos.push(x,y,z);col.push(cTmp.r,cTmp.g,cTmp.b);
+ }
+ var stars=pointsObj(pos,col,opts.size||.16,opts.opacity==null?.95:opts.opacity);
+ stars.renderOrder=1;grp.add(stars);qualityPoints.push(stars);
+ if(type==="spiral"){
+  grp.add(discGlow(R*1.04,opts.disc==null?.16:opts.disc));
+  /* 尘埃带：沿旋臂内侧的暗色尘埃（正常混合、压暗星光） */
+  var dPos=[],dCol=[],dCount=Math.floor(count*(opts.dust==null?.16:opts.dust));
+  for(var d=0;d<dCount;d++){
+   var darm=d%arms,drr=R*(0.12+0.86*Math.pow(Math.random(),.7));
+   var dang=armAng(drr,darm)-.14+gauss()*.13;
+   dPos.push(Math.cos(dang)*drr+gauss()*R*.02,gauss()*R*.014,
+             Math.sin(dang)*drr+gauss()*R*.02);
+   var dk=rand(.02,.1);dCol.push(dk*1.4,dk*.95,dk*.7);
+  }
+  var dust=dustPoints(dPos,dCol,(opts.size||.16)*1.35,.38);
+  grp.add(dust);qualityPoints.push(dust);
+  /* 沿旋臂的星云气体云 */
+  var nebN=opts.nebula==null?10:opts.nebula;
+  for(var n=0;n<nebN;n++){
+   var nr=R*rand(.3,.96),na=armAng(nr,n%arms)+gauss()*.1;
+   var ns=glowSprite(n%3?"rgba(100,160,255,.55)":"rgba(255,120,180,.55)",
+     R*rand(.26,.5),rand(.16,.3));
+   ns.position.set(Math.cos(na)*nr,gauss()*R*.02,Math.sin(na)*nr);
+   ns.renderOrder=3;grp.add(ns);qualitySprites.push(ns);
+  }
+ }
+ if(type==="irregular"){
+  clumps.forEach(function(cl,ci){
+   var ns2=glowSprite(ci%2?"rgba(255,120,180,.55)":"rgba(110,170,255,.5)",
+    R*rand(.4,.7),.16);
+   ns2.position.set(cl[0],cl[1],cl[2]);ns2.renderOrder=3;
+   grp.add(ns2);qualitySprites.push(ns2);
+  });
+  if(opts.tarantula){ /* 蜘蛛星云：明亮粉色恒星形成区 */
+   var ts=glowSprite("rgba(255,140,200,.9)",R*.55,.5);
+   ts.position.set(R*.42,R*.05,R*.18);ts.renderOrder=3;grp.add(ts);
+  }
+ }
+ if(type!=="irregular"){ /* 球状星团：晕中成团的年老星团 */
+  var gPos=[],gCol=[],clusters=opts.globulars==null?36:opts.globulars;
+  for(var gI=0;gI<clusters;gI++){
+   var gth=Math.random()*Math.PI*2,gph=Math.acos(rand(-1,1)),grr=R*rand(.35,1.12);
+   var gx=grr*Math.sin(gph)*Math.cos(gth),gy=grr*Math.cos(gph)*.62,
+       gz=grr*Math.sin(gph)*Math.sin(gth);
+   for(var gp=0;gp<16;gp++){
+    gPos.push(gx+gauss()*R*.016,gy+gauss()*R*.016,gz+gauss()*R*.016);
+    cTmp.setHSL(.1,.55,rand(.6,.95));gCol.push(cTmp.r,cTmp.g,cTmp.b);
+   }
+  }
+  var glob=pointsObj(gPos,gCol,(opts.size||.16)*.62,.9);
+  glob.renderOrder=1;grp.add(glob);qualityPoints.push(glob);
+ }
+ return grp;
+}
+function nebulaSprites(parent,count,R,colors,scale){
+ for(var i=0;i<count;i++){
+  var a=Math.random()*Math.PI*2,rr=R*rand(.25,.95);
+  var s=glowSprite(colors[i%colors.length],rand(scale*.6,scale*1.5),rand(.10,.22));
+  s.userData.nebula=true;qualitySprites.push(s);
+  s.position.set(Math.cos(a)*rr,gauss()*R*.05,Math.sin(a)*rr);
+  parent.add(s);
+ }
+}
+
+/* ---------- 场景与九级尺度层 ---------- */
+var renderer,scene,camera,clock;
+var LAYERS=[],ENTRIES=[],PICKABLES=[],LABEL_OBJS=[];
+var builtLayerCount=1; /* 首屏只建地球层，其余逐层渐进 */
+function buildNextLayer(){
+ if(builtLayerCount>8)return false;
+ var builders=[null,buildEarthMoonLayer,buildSolarLayer,buildOuterLayer,
+  buildGalaxyLayer,buildLocalGroupLayer,buildClusterLayer,buildWebLayer,
+  buildObservableLayer];
+ try{builders[builtLayerCount]();}catch(e){console.warn(e);}
+ builtLayerCount++;
+ applyParticles();
+ if(!state.orbits&&scene)scene.traverse(function(o){
+  if(o.userData.isOrbit)o.visible=false;});
+ return true;
+}
+function ensureLayers(upTo,limit){
+ upTo=Math.min(8,Math.max(0,upTo));
+ var n=0;
+ while(builtLayerCount<=upTo&&(!limit||n<limit)){
+  if(!buildNextLayer())break;n++;
+ }
+}
+function scheduleLayerBuild(){
+ if(builtLayerCount>8)return;
+ var next=function(){
+  if(document.hidden){scheduleLayerBuild();return;}
+  buildNextLayer();scheduleLayerBuild();
+ };
+ if(window.requestIdleCallback)
+  requestIdleCallback(next,{timeout:LOW_END?2600:1200});
+ else setTimeout(next,LOW_END?900:260);
+}
+var state={S:0,targetS:0,theta:.6,phi:1.12,paused:false,quality:1,
+ labels:true,orbits:true,speed:1,selected:null,flight:null,fixedEntry:null,prevS:0,ui:0,
+ distZoom:1,pivot:new THREE.Vector3(),camDistCur:0,keys:{}};
+var SCALE_INFO=[
+ {name:"地球 · 国家级视图",real:"直径 12,742 km · 点击国家查看",cam:27},
+ {name:"地月系统",real:"地月平均距离 384,400 km",cam:36},
+ {name:"太阳系",real:"海王星轨道直径 ≈ 60 AU（显示为对数压缩）",cam:68},
+ {name:"太阳系外围",real:"柯伊伯带 30–55 AU · 奥尔特云为科学示意",cam:46},
+ {name:"银河系",real:"直径约 10 万光年 · 太阳位于猎户臂",cam:42},
+ {name:"本星系群",real:"跨度约 1,000 万光年 · 仙女座距我们 254 万光年",cam:46},
+ {name:"星系团与超星系团",real:"拉尼亚凯亚跨度约 5.2 亿光年（示意结构）",cam:50},
+ {name:"宇宙网",real:"星系丝与空洞 · 大尺度结构示意模型",cam:52},
+ {name:"可观测宇宙",real:"直径约 930 亿光年 · 边缘为宇宙微波背景示意",cam:54}];
+var INFO={
+ earth:{name:"地球",cat:"行星 · 我们的家园",rows:[["直径","12,742 km"],["距太阳","1 AU（1.496 亿 km）"],["自转周期","23.9 小时"],["公转周期","365.25 天"]],desc:"唯一已知存在生命的行星。放大可看到国家边界与名称，点击任意国家查看详情；夜面可见城市灯光。",src:"数据来源：NASA 行星概况 · 国家轮廓：Natural Earth"},
+ moon:{name:"月球",cat:"天然卫星",rows:[["直径","3,474 km"],["距地球","384,400 km"],["公转周期","27.3 天"]],desc:"月海是远古火山熔岩平原，亮区为高地，遍布环形山。月球被地球潮汐锁定，始终同一面朝向我们。",src:"数据来源：NASA"},
+ sun:{name:"太阳",cat:"G 型主序星",rows:[["直径","139 万 km"],["表面温度","约 5,500 ℃"],["年龄","约 46 亿年"]],desc:"光球层呈颗粒状对流，暗斑为太阳黑子；边缘可见日珥与日冕。太阳占太阳系总质量的 99.86%。",src:"数据来源：NASA / SDO"},
+ mercury:{name:"水星",cat:"类地行星",rows:[["直径","4,879 km"],["距太阳","0.39 AU"],["公转周期","88 天"]],desc:"表面布满撞击坑，昼夜温差超过 600 ℃，是太阳系最小的行星。",src:"数据来源：NASA"},
+ venus:{name:"金星",cat:"类地行星",rows:[["直径","12,104 km"],["距太阳","0.72 AU"],["表面温度","约 464 ℃"]],desc:"浓厚的二氧化碳大气与硫酸云造成极端温室效应，自转方向与多数行星相反。",src:"数据来源：NASA"},
+ mars:{name:"火星",cat:"类地行星",rows:[["直径","6,779 km"],["距太阳","1.52 AU"],["公转周期","687 天"]],desc:"红色来自氧化铁尘土。奥林帕斯山是太阳系最高火山，水手谷长约 4,000 km，极地有水冰与干冰冰盖。",src:"数据来源：NASA"},
+ jupiter:{name:"木星",cat:"气态巨行星",rows:[["直径","139,820 km"],["距太阳","5.2 AU"],["公转周期","11.9 年"]],desc:"多层云带由氨冰与硫化物构成；大红斑是持续数百年的巨型风暴，大小可容纳地球。",src:"数据来源：NASA / Juno"},
+ saturn:{name:"土星",cat:"气态巨行星",rows:[["直径","116,460 km"],["距太阳","9.5 AU"],["主环直径","约 27 万 km"]],desc:"光环由无数冰粒与岩石碎块组成，厚度却只有约十米量级，环缝源于卫星的引力共振。",src:"数据来源：NASA / Cassini"},
+ uranus:{name:"天王星",cat:"冰巨行星",rows:[["直径","50,724 km"],["距太阳","19.2 AU"],["自转轴倾角","97.8°"]],desc:"几乎“躺着”自转，甲烷大气吸收红光而呈青色。",src:"数据来源：NASA"},
+ neptune:{name:"海王星",cat:"冰巨行星",rows:[["直径","49,244 km"],["距太阳","30.1 AU"],["风速","可达 2,100 km/h"]],desc:"太阳系风速最高的行星，深蓝色来自甲烷大气，深色斑为巨型风暴。",src:"数据来源：NASA"},
+ milkyway:{name:"银河系",cat:"棒旋星系",rows:[["直径","约 10 万光年"],["恒星数","1,000–4,000 亿颗"],["太阳位置","猎户臂，距银心约 2.6 万光年"]],desc:"中心是超大质量黑洞人马座 A*，棒状结构连接两条主旋臂。太阳绕银心一周约 2.3 亿年。",src:"数据来源：ESA / NASA"},
+ m31:{name:"仙女座星系 M31",cat:"旋涡星系",rows:[["距离","约 254 万光年"],["直径","约 22 万光年"]],desc:"本星系群最大的星系，正以约 110 km/s 向银河系靠近，约 45 亿年后将与银河系合并。",src:"数据来源：NASA / ESA Hubble"},
+ m33:{name:"三角座星系 M33",cat:"旋涡星系",rows:[["距离","约 273 万光年"],["直径","约 6 万光年"]],desc:"本星系群第三大成员，富含恒星形成区。",src:"数据来源：NASA"},
+ lmc:{name:"大麦哲伦星系",cat:"不规则星系",rows:[["距离","约 16 万光年"],["直径","约 1.4 万光年"]],desc:"银河系的卫星星系，拥有著名的蜘蛛星云恒星形成区。",src:"数据来源：NASA / ESA"},
+ smc:{name:"小麦哲伦星系",cat:"不规则星系",rows:[["距离","约 20 万光年"],["直径","约 7,000 光年"]],desc:"与大麦哲伦星系一同环绕银河系运行。",src:"数据来源：NASA / ESA"},
+ virgo:{name:"室女座星系团",cat:"星系团",rows:[["距离","约 5,400 万光年"],["成员","约 1,300–2,000 个星系"]],desc:"离我们最近的大型星系团，位于拉尼亚凯亚超星系团之中。结构为示意模型。",src:"数据来源：NASA（位置）· 结构示意"},
+ laniakea:{name:"拉尼亚凯亚超星系团",cat:"超星系团",rows:[["跨度","约 5.2 亿光年"],["星系数量","约 10 万个"]],desc:"包含银河系在内的超星系团，名字在夏威夷语中意为“无垠的天空”。结构为科学示意模型。",src:"数据来源：Tully et al. 2014 · 结构示意"},
+ web:{name:"宇宙网",cat:"大尺度结构",rows:[["组成","星系丝 · 节点 · 空洞"],["典型空洞","数千万光年"]],desc:"暗物质引力把星系组织成丝状网络，丝之间是近乎空无的宇宙空洞。此为科学示意模型。",src:"科学示意模型"},
+ observable:{name:"可观测宇宙",cat:"宇宙学",rows:[["直径","约 930 亿光年"],["年龄","约 138 亿年"]],desc:"光自大爆炸以来能到达我们的范围。边缘的微波背景是宇宙约 38 万岁时留下的余晖。此为示意模型。",src:"数据来源：Planck 卫星 · 结构示意"},
+ kuiper:{name:"柯伊伯带",cat:"太阳系外围",rows:[["范围","30–55 AU"],["代表天体","冥王星、妊神星、鸟神星"]],desc:"海王星轨道外冰质小天体的环带，是短周期彗星的来源之一。",src:"数据来源：NASA"},
+ oort:{name:"奥尔特云",cat:"科学示意模型",rows:[["范围","约 2,000–10 万 AU（推测）"],["状态","尚未直接观测"]],desc:"包围太阳系的球壳状彗星储库，由长周期彗星轨道推断存在，此处为科学示意。",src:"科学示意模型（未直接观测）"},
+ pluto:{name:"冥王星",cat:"矮行星",rows:[["直径","2,377 km"],["距太阳","平均 39.5 AU"]],desc:"柯伊伯带最大的已知天体之一，表面有氮冰平原构成的“心形”区域。",src:"数据来源：NASA / New Horizons"},
+ comet:{name:"彗星",cat:"小天体",rows:[["组成","冰、尘埃、岩石"],["彗尾","受太阳风吹拂背向太阳"]],desc:"接近太阳时冰升华形成彗发与彗尾，轨道多为高度拉长的椭圆。",src:"数据来源：NASA"},
+ sgra:{name:"人马座 A*",cat:"超大质量黑洞",rows:[["质量","约 430 万倍太阳质量"],["位置","银河系中心"]],desc:"2022 年事件视界望远镜公布了它的首张影像。",src:"数据来源：EHT 合作组"}
+};
+var CAPITALS={"中国":"北京","美国":"华盛顿","俄罗斯":"莫斯科","印度":"新德里","巴西":"巴西利亚","澳大利亚":"堪培拉","加拿大":"渥太华","日本":"东京","德国":"柏林","法国":"巴黎","英国":"伦敦","意大利":"罗马","西班牙":"马德里","墨西哥":"墨西哥城","印度尼西亚":"雅加达","埃及":"开罗","尼日利亚":"阿布贾","南非":"比勒陀利亚","阿根廷":"布宜诺斯艾利斯","智利":"圣地亚哥","秘鲁":"利马","哥伦比亚":"波哥大","土耳其":"安卡拉","伊朗":"德黑兰","伊拉克":"巴格达","沙特阿拉伯":"利雅得","巴基斯坦":"伊斯兰堡","泰国":"曼谷","越南":"河内","菲律宾":"马尼拉","马来西亚":"吉隆坡","韩国":"首尔","朝鲜":"平壤","蒙古":"乌兰巴托","哈萨克斯坦":"阿斯塔纳","乌克兰":"基辅","波兰":"华沙","瑞典":"斯德哥尔摩","挪威":"奥斯陆","芬兰":"赫尔辛基","冰岛":"雷克雅未克","新西兰":"惠灵顿","缅甸":"内比都","尼泊尔":"加德满都","阿富汗":"喀布尔","肯尼亚":"内罗毕","埃塞俄比亚":"亚的斯亚贝巴","阿尔及利亚":"阿尔及尔","利比亚":"的黎波里","苏丹":"喀土穆","安哥拉":"罗安达","马达加斯加":"塔那那利佛","葡萄牙":"里斯本","希腊":"雅典","荷兰":"阿姆斯特丹","比利时":"布鲁塞尔","瑞士":"伯尔尼","奥地利":"维也纳","爱尔兰":"都柏林","丹麦":"哥本哈根","孟加拉国":"达卡","柬埔寨":"金边","老挝":"万象","新加坡":"新加坡","叙利亚":"大马士革","约旦":"安曼","以色列":"耶路撒冷","也门":"萨那","阿曼":"马斯喀特","摩洛哥":"拉巴特","委内瑞拉":"加拉加斯","玻利维亚":"苏克雷","巴拉圭":"亚松森","厄瓜多尔":"基多","古巴":"哈瓦那","巴拿马":"巴拿马城"};
+["earth","moon","sun","mercury","venus","mars","jupiter","saturn","uranus","neptune"].forEach(function(k){
+ if(INFO[k])INFO[k].src+=" · 表面纹理：Solar System Scope（CC BY 4.0，基于 NASA 数据）";});
+function countryRows(ct){
+ var rows=[];
+ if(CAPITALS[ct[0]])rows.push(["首都",CAPITALS[ct[0]]]);
+ rows.push(["中心坐标",ct[3].toFixed(1)+"°, "+ct[2].toFixed(1)+"°"]);
+ rows.push(["英文名",ct[1]]);
+ return rows;
+}
+function register(layerIdx,key,obj,labelText){
+ var info=INFO[key];
+ var entry={key:key,layer:layerIdx,obj:obj,name:labelText||info.name,info:info};
+ ENTRIES.push(entry);LABEL_OBJS.push(entry);
+ if(obj&&obj.isMesh){obj.userData.entry=entry;PICKABLES.push(obj);}
+ return entry;
+}
+function collectFadeables(group){
+ var list=[];
+ group.traverse(function(o){
+  if(o.userData.noFade)return;
+  if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+   if(m.userData.baseOpacity==null)m.userData.baseOpacity=(m.opacity==null?1:m.opacity);
+   if(m.uniforms&&m.uniforms.uOpacity&&m.userData.baseOpacity==null)m.userData.baseOpacity=1;
+   list.push(m);});}
+ });
+ return list;
+}
+function addLayer(idx,group,anchor){
+ scene.add(group);
+ LAYERS[idx]={group:group,anchor:anchor||new THREE.Vector3(),fade:collectFadeables(group)};
+}
+
+var earthMain,earthSpin,moonMesh,moonPivot,moonOrbitLine=null,moonEntry=null,solarMoonMesh=null,solarMoonPivot=null,planetPivots=[],sunMesh,galaxyGroup,webGroup,highlightLine=null,countryMarker=null;
+var earthL1=null,earthL2Grp=null,earthL2Pivot=null,sunMainGrp=null,sunOuterGrp=null,galaxyBodyGrp=null,mwMini=null;
+function markNoFade(obj){if(obj)obj.traverse(function(o){o.userData.noFade=true;});}
+var qualityPoints=[],qualitySprites=[]; /* 可按画质抽稀的点云 / 可降载的星云精灵 */
+
+var cityPoints=null,cityUniforms=null;
+function buildCityLayer(){
+ var pos=[],tier=[],size=[];
+ CITIES.forEach(function(cy){
+  var v=latLonToVec3(cy[2],cy[3],10.07);
+  pos.push(v.x,v.y,v.z);tier.push(cy[4]);size.push(cy[4]===1?7:cy[4]===2?5.5:4.5);
+ });
+ var geo=new THREE.BufferGeometry();
+ geo.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+ geo.setAttribute("aTier",new THREE.Float32BufferAttribute(tier,1));
+ geo.setAttribute("aSize",new THREE.Float32BufferAttribute(size,1));
+ cityUniforms={uTier:{value:1},uPR:{value:1},uOpacity:{value:1}};
+ var mat=new THREE.ShaderMaterial({uniforms:cityUniforms,transparent:true,depthWrite:false,
+  vertexShader:"attribute float aTier;attribute float aSize;uniform float uTier;uniform float uPR;"+
+   "varying float vA;void main(){vA=aTier<=uTier?1.0:0.0;"+
+   "vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;"+
+   "gl_PointSize=aSize*uPR;}",
+  fragmentShader:"uniform float uOpacity;varying float vA;"+
+   "void main(){vec2 d=gl_PointCoord-0.5;float r=length(d);"+
+   "float a=smoothstep(0.5,0.32,r)*vA*uOpacity;if(a<0.01)discard;"+
+   "gl_FragColor=vec4(1.0,0.85,0.48,a);}"});
+ cityPoints=new THREE.Points(geo,mat);cityPoints.renderOrder=4;
+ cityPoints.frustumCulled=false;
+ earthSpin.add(cityPoints);
+}
+function buildEarthLayer(){
+ var g=new THREE.Group();
+ earthMain=makeEarth(10,true,0,true);
+ earthSpin=new THREE.Group();earthSpin.add(earthMain);g.add(earthSpin);
+ earthSpin.rotation.y=-2.86; /* 初始朝向中国/东亚 */
+ var bl0=borderLines(10,.5);markNoFade(bl0);earthSpin.add(bl0);
+ markNoFade(earthMain);
+ buildCityLayer();
+ register(0,"earth",earthMain.userData.sphere);
+ /* 国家条目（点选/标签定位） */
+ (window.COUNTRIES||[]).forEach(function(ct){
+  ENTRIES.push({key:"country",layer:0,country:ct,name:ct[0],obj:null,
+   info:{name:ct[0],cat:"国家 / 地区",rows:countryRows(ct),
+    desc:"已定位到"+ct[0]+"。边界为 Natural Earth 矢量轮廓贴合球面显示。",src:"轮廓数据：Natural Earth"}});
+ });
+ CITIES.forEach(function(cy){
+  ENTRIES.push({key:"city",layer:0,city:cy,name:cy[0],obj:null,
+   info:{name:cy[0],cat:"主要城市 · "+cy[1],
+    rows:[["所属国家",cy[1]],["纬度",Math.abs(cy[2]).toFixed(2)+"°"+(cy[2]>=0?"N":"S")],
+     ["经度",Math.abs(cy[3]).toFixed(2)+"°"+(cy[3]>=0?"E":"W")]],
+    desc:cy[0]+"位于"+cy[1]+"。城市点位为主要城市标记层，按缩放距离分级显示。",src:"城市坐标：公开地理数据"}});
+ });
+ addLayer(0,g,new THREE.Vector3());
+}
+function buildEarthMoonLayer(){
+ var g=new THREE.Group();
+ /* 轨道半径 8（旧 11 在竖屏超出可视半宽，月亮多半在画外）：
+    地球偏左 1.2，整圈轨道 + 月亮本体在竖屏内完整入画 */
+ var e=makeEarth(3.4,false,1,false);e.position.set(-1.2,0,0);g.add(e);
+ var bl1=borderLines(3.4,.32);markNoFade(bl1);e.add(bl1);markNoFade(e);earthL1=e;
+ register(1,"earth",e.userData.sphere);
+ moonPivot=new THREE.Group();moonPivot.position.copy(e.position);g.add(moonPivot);
+ var moonTilt=new THREE.Group();moonTilt.rotation.x=.09;moonPivot.add(moonTilt);
+ moonOrbitLine=orbitLine(8,0x8fc3ff,.58);markNoFade(moonOrbitLine);moonTilt.add(moonOrbitLine);
+ moonMesh=makePlanet("moon",1,.95,1);moonMesh.position.set(8,0,0);
+ moonMesh.frustumCulled=false;moonTilt.add(moonMesh);
+ moonEntry=register(1,"moon",moonMesh);
+ var glow=glowSprite("rgba(120,190,255,.55)",9,.5);glow.position.copy(e.position);g.add(glow);
+ addLayer(1,g,e.position.clone());
+}
+function buildSolarLayer(){
+ var g=new THREE.Group();
+ /* 太阳 */
+ sunMesh=new THREE.Mesh(new THREE.SphereGeometry(3.7,64,44),
+  fadeable(new THREE.MeshBasicMaterial({map:canvasTex(planetTexture("sun"))})));
+ registerLOD(sunMesh,"sun",3.7,{layer:2,geoSeg:64});
+ sunMainGrp=new THREE.Group();g.add(sunMainGrp);sunMainGrp.add(sunMesh);
+ register(2,"sun",sunMesh);
+ sunMainGrp.add(glowSprite("rgba(255,170,60,.85)",16,.8));
+ sunMainGrp.add(glowSprite("rgba(255,110,30,.5)",25,.3));
+ markNoFade(sunMainGrp);
+ for(var i=0;i<7;i++){ /* 日珥弧 */
+  var arc=new THREE.Mesh(new THREE.TorusGeometry(rand(3.8,4.5),.06,8,40,rand(.5,1.1)),
+   new THREE.MeshBasicMaterial({color:0xff8a3c,transparent:true,opacity:.4,blending:THREE.AdditiveBlending,depthWrite:false}));
+  arc.rotation.set(rand(0,3),rand(0,3),rand(0,3));arc.userData.prominence=true;sunMainGrp.add(arc);
+ }
+ var sunLight=new THREE.PointLight(0xfff2dd,2.2,0,0);g.add(sunLight);
+ /* 轨道间距拉开、半径略收：相邻轨道间隔明显大于两星半径之和，
+    地球的月球轨道、土星光环、巨行星卫星都不再贴到邻星 */
+ var defs=[
+  ["mercury",.48,9.5,.24,4.15],["venus",.88,12.8,.62,1.62],
+  ["earth",1,16,.72,1],["mars",.7,20.6,.55,.53],
+  ["jupiter",2.4,28.5,1.9,.084],["saturn",2,36.5,1.6,.034],
+  ["uranus",1.32,42.8,1.05,.012],["neptune",1.28,48.5,1.0,.006]];
+ var earthPos=null;
+ defs.forEach(function(dfn,idx){
+  var pivot=new THREE.Group();pivot.rotation.y=idx*1.13+.4;g.add(pivot);
+  g.add(orbitLine(dfn[2],0x46688f,.42));
+  var holder=new THREE.Group();holder.position.set(dfn[2],0,0);pivot.add(holder);
+  var mesh;
+  if(dfn[0]==="earth"){var eg=makeEarth(1,false,2,false);holder.add(eg);mesh=eg.userData.sphere;
+   markNoFade(eg);earthL2Grp=eg;earthL2Pivot=pivot;
+   /* 太阳系尺度下地球的月亮：与地月层月亮在 S=1.42 单实体交接，
+      继续缩小只是变小成亮点，不再突然消失 */
+   solarMoonPivot=new THREE.Group();holder.add(solarMoonPivot);
+   var smTilt=new THREE.Group();smTilt.rotation.x=.09;solarMoonPivot.add(smTilt);
+   smTilt.add(orbitLine(2.35,0x8fc3ff,.4));
+   solarMoonMesh=makePlanet("moon",.295,.95,2);solarMoonMesh.position.set(2.35,0,0);
+   solarMoonMesh.frustumCulled=false;smTilt.add(solarMoonMesh);
+   register(2,"moon",solarMoonMesh);
+   earthPos=new THREE.Vector3(Math.cos(pivot.rotation.y)*dfn[2],0,-Math.sin(pivot.rotation.y)*dfn[2]);}
+  else{mesh=makePlanet(dfn[0],dfn[1],dfn[0]==="venus"?.55:.9,2);holder.add(mesh);}
+  mesh.rotation.z=dfn[0]==="uranus"?1.7:.18;
+  register(2,dfn[0],mesh);
+  if(dfn[0]==="saturn"){ /* 多层光环 */
+   var rc=makeCanvas(256,8),rg=rc.getContext("2d");
+   for(var x=0;x<256;x++){var a=.25+Math.abs(Math.sin(x*.35))*.65;
+     if(x>150&&x<168)a*=.12; /* 卡西尼缝 */
+     rg.fillStyle="rgba(232,214,178,"+a+")";rg.fillRect(x,0,1,8);}
+   var ringGeo=new THREE.RingGeometry(2.6,4.25,96,1);
+   var posA=ringGeo.attributes.position,uvA=ringGeo.attributes.uv;
+   for(var vi=0;vi<posA.count;vi++){var rr=Math.hypot(posA.getX(vi),posA.getY(vi));
+     uvA.setXY(vi,(rr-2.6)/1.65,.5);}
+   var ring=new THREE.Mesh(ringGeo,fadeable(new THREE.MeshBasicMaterial({map:canvasTex(rc),side:THREE.DoubleSide,transparent:true,depthWrite:false})));
+   registerLOD(ring,"saturn-ring",4.25,{layer:2,geoSeg:96,geoCap:96,noGeo:true});
+   ring.rotation.x=Math.PI/2-.42;holder.add(ring);
+   SOLID_FADE.push({mesh:ring,layer:2,baseColor:null});
+  }
+  if(dfn[0]==="jupiter"||dfn[0]==="saturn"||dfn[0]==="uranus"||dfn[0]==="neptune"){
+   var moons=dfn[0]==="jupiter"?4:3;
+   for(var mi=0;mi<moons;mi++){
+    var mp=new THREE.Group();mp.rotation.y=mi*1.7;holder.add(mp);
+    var mm=new THREE.Mesh(new THREE.SphereGeometry(.16,20,14),
+     new THREE.MeshStandardMaterial({color:[0xd8cfc0,0xb8a888,0xe8e2d4,0x9aa8b8][mi%4],roughness:.95}));
+    mm.userData.noFade=true;registerSolidFade(mm,2);
+    mm.position.set(dfn[1]+.55+mi*.38,rand(-.18,.18),0);mp.add(mm);
+    planetPivots.push({pivot:mp,speed:rand(.6,1.4),spin:mm});
+   }
+  }
+  planetPivots.push({pivot:pivot,speed:dfn[4]*.05,spin:mesh,spinSpeed:dfn[3]});
+  if(dfn[0]==="earth")g.userData.earthPivot=pivot;
+ });
+ /* 小行星带 */
+ var bp=[],bc=[];
+ for(var i2=0;i2<5200;i2++){var a2=Math.random()*Math.PI*2,rr2=rand(23.4,25)+gauss()*.5;
+  bp.push(Math.cos(a2)*rr2,gauss()*.45,Math.sin(a2)*rr2);
+  var br=rand(.35,.85);bc.push(br,br*.92,br*.82);}
+ var belt=pointsObj(bp,bc,.075,.85);g.add(belt);qualityPoints.push(belt);
+ /* 彗星：椭圆轨道 + 彗尾 */
+ var cometPivot=new THREE.Group();cometPivot.rotation.set(.5,0,.35);g.add(cometPivot);
+ var cpts=[];for(var ci=0;ci<=128;ci++){var ca=ci/128*Math.PI*2;
+  cpts.push(new THREE.Vector3(Math.cos(ca)*26+14,0,Math.sin(ca)*13.5));}
+ var cline=new THREE.Line(new THREE.BufferGeometry().setFromPoints(cpts),
+  new THREE.LineBasicMaterial({color:0x7cc4ff,transparent:true,opacity:.35}));
+ cline.userData.isOrbit=true;cometPivot.add(cline);
+ var comet=new THREE.Group();cometPivot.add(comet);
+ var nucleus=new THREE.Mesh(new THREE.IcosahedronGeometry(.32,1),
+  new THREE.MeshStandardMaterial({color:0xcfe4ee,roughness:.9,flatShading:true}));
+ nucleus.userData.noFade=true;registerSolidFade(nucleus,2);
+ comet.add(nucleus);register(2,"comet",nucleus);
+ comet.add(glowSprite("rgba(140,220,255,.8)",3.4,.8));
+ var tp=[],tc=[];
+ for(var ti=0;ti<500;ti++){var tt=Math.random();
+  tp.push(tt*7+gauss()*.3*tt,gauss()*.5*tt,gauss()*.5*tt);
+  tc.push(.55,.8,1);}
+ var tail=pointsObj(tp,tc,.16,.55);comet.add(tail);
+ g.userData.comet={pivot:cometPivot,body:comet,tail:tail,t:2.2};
+ addLayer(2,g,earthPos||new THREE.Vector3(16,0,0));
+}
+function buildOuterLayer(){
+ var g=new THREE.Group();
+ var sun=new THREE.Mesh(new THREE.SphereGeometry(1.5,40,28),
+  fadeable(new THREE.MeshBasicMaterial({map:canvasTex(planetTexture("sun"))})));
+ registerLOD(sun,"sun",1.5,{layer:3,geoSeg:40,maxCap:1024});
+ sunOuterGrp=new THREE.Group();g.add(sunOuterGrp);sunOuterGrp.add(sun);
+ register(3,"sun",sun);
+ sunOuterGrp.add(glowSprite("rgba(255,170,60,.8)",9,.8));
+ markNoFade(sunOuterGrp);
+ [7,10,13,16].forEach(function(r,i){g.add(orbitLine(r,0x3d5a80,.35));});
+ /* 柯伊伯带 */
+ var kp=[],kc=[];
+ for(var i=0;i<7000;i++){var a=Math.random()*Math.PI*2,rr=rand(18,26)+gauss()*1.2;
+  kp.push(Math.cos(a)*rr,gauss()*1.6,Math.sin(a)*rr);
+  var b=rand(.4,.95);kc.push(b*.85,b*.9,b);}
+ var kuiper=pointsObj(kp,kc,.09,.85);g.add(kuiper);qualityPoints.push(kuiper);
+ var kLabel=new THREE.Object3D();kLabel.position.set(22,2.5,0);g.add(kLabel);
+ register(3,"kuiper",kLabel);
+ /* 冥王星等矮行星 */
+ [["pluto",.42,21.5,0xd8c4a8]].forEach(function(dfn){
+  var pivot=new THREE.Group();pivot.rotation.y=2.1;g.add(pivot);
+  g.add(orbitLine(dfn[2],0x8a6f4d,.5,.17));
+  var m=new THREE.Mesh(new THREE.SphereGeometry(dfn[1],32,22),
+   fadeable(new THREE.MeshStandardMaterial({map:canvasTex(planetTexture("moon")),color:dfn[3],roughness:.95})));
+  m.userData.noFade=true;registerSolidFade(m,3);
+  registerLOD(m,"moon",dfn[1],{layer:3,geoSeg:32,maxCap:1024});
+  m.position.set(dfn[2],1.8,0);pivot.add(m);register(3,dfn[0],m);
+  planetPivots.push({pivot:pivot,speed:.02,spin:m});
+ });
+ /* 奥尔特云球壳（示意） */
+ var op=[],oc=[];
+ for(var j=0;j<3800;j++){var th=Math.random()*Math.PI*2,ph=Math.acos(rand(-1,1)),rr2=rand(30,40);
+  op.push(rr2*Math.sin(ph)*Math.cos(th),rr2*Math.cos(ph),rr2*Math.sin(ph)*Math.sin(th));
+  oc.push(.5,.62,.8);}
+ var oort=pointsObj(op,oc,.1,.4);g.add(oort);qualityPoints.push(oort);
+ var oLabel=new THREE.Object3D();oLabel.position.set(0,34,0);g.add(oLabel);
+ register(3,"oort",oLabel);
+ /* 太阳风泡示意 */
+ var bubble=new THREE.Mesh(new THREE.SphereGeometry(17,40,28),new THREE.MeshBasicMaterial({
+  color:0x3d7ac2,transparent:true,opacity:.05,side:THREE.BackSide,depthWrite:false}));
+ g.add(bubble);
+ addLayer(3,g,new THREE.Vector3());
+}
+function buildGalaxyLayer(){
+ var g=new THREE.Group();galaxyGroup=new THREE.Group();galaxyGroup.rotation.x=.42;g.add(galaxyGroup);
+ galaxyBodyGrp=new THREE.Group();galaxyGroup.add(galaxyBodyGrp);
+ var stars=galaxyPoints({count:MOBILE?38000:56000,radius:21,arms:2,spin:3.6,
+  spread:.4,size:.5,bar:true,barAngle:.6,dust:.17,nebula:16,globulars:48,disc:.34});
+ galaxyBodyGrp.add(stars);
+ galaxyBodyGrp.add(glowSprite("rgba(255,205,130,.9)",5.2,.5));
+ galaxyBodyGrp.add(glowSprite("rgba(255,240,210,1)",2.4,.75));
+ /* 棒状结构辉光 */
+ var bar=glowSprite("rgba(255,220,160,.7)",8,.16);bar.scale.set(13,4,1);bar.material.rotation=.5;galaxyBodyGrp.add(bar);markNoFade(galaxyBodyGrp);
+ var center=new THREE.Object3D();center.position.y=-4.5;galaxyGroup.add(center);register(4,"sgra",center);
+ /* 太阳位置：猎户臂 */
+ var sunPos=new THREE.Vector3(Math.cos(2.25)*11.5,.4,Math.sin(2.25)*11.5);
+ var sunMark=new THREE.Object3D();sunMark.position.copy(sunPos);galaxyGroup.add(sunMark);
+ var sunGlow=glowSprite("rgba(255,220,120,1)",1.6,.9);sunGlow.position.copy(sunPos);galaxyGroup.add(sunGlow);
+ var ringGeo=new THREE.RingGeometry(.75,.85,40);
+ var ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffd97a,transparent:true,opacity:.9,side:THREE.DoubleSide,depthWrite:false}));
+ ring.position.copy(sunPos);ring.rotation.x=-Math.PI/2;galaxyGroup.add(ring);
+ g.userData.sunRing=ring;g.userData.sunPos=sunPos;
+ register(4,"sun",sunMark,"太阳系（我们在这里）");
+ var mwLabel=new THREE.Object3D();mwLabel.position.set(0,9.5,0);g.add(mwLabel);
+ register(4,"milkyway",mwLabel);
+ /* 锚点需换算到 g 空间（galaxyGroup 有倾角） */
+ var anchor=sunPos.clone().applyEuler(new THREE.Euler(.42,0,0));
+ addLayer(4,g,anchor);
+}
+function miniGalaxy(type,R,count,size,opts){
+ opts=opts||{};
+ var grp=new THREE.Group();
+ var p=galaxyPoints({count:count,radius:R,type:type,arms:opts.arms||2,
+  spin:opts.spin||3.2,spread:opts.spread||.34,size:size,dust:opts.dust,
+  bulge:opts.bulge,hii:opts.hii,bar:opts.bar,barAngle:opts.barAngle,
+  nebula:opts.nebula,globulars:opts.globulars,flatten:opts.flatten,
+  tarantula:opts.tarantula,disc:opts.disc==null?.3:opts.disc});
+ grp.add(p);
+ var core=glowSprite(type==="elliptical"?"rgba(255,205,140,.85)":"rgba(255,225,180,.8)",
+  R*(opts.coreGlow||.45),.55);
+ if(type==="elliptical")core.scale.set(R*1.15,R*.72,1);
+ grp.add(core);
+ return grp;
+}
+function buildLocalGroupLayer(){
+ var g=new THREE.Group();
+ var mw=miniGalaxy("spiral",7.5,MOBILE?11000:16000,.42,{bar:true,spin:3.6,nebula:10,globulars:36});
+ mw.position.set(-9,0,3);mw.rotation.set(.5,0,.3);g.add(mw);markNoFade(mw);mwMini=mw;
+ var mwAnchor=new THREE.Object3D();mwAnchor.position.copy(mw.position);g.add(mwAnchor);
+ register(5,"milkyway",mwAnchor);
+ var m31=miniGalaxy("spiral",9,MOBILE?12000:18000,.44,{dust:.24,bulge:.24,spread:.26,nebula:8,globulars:44,coreGlow:.8});
+ m31.position.set(13,4,-7);m31.rotation.set(1.15,.4,.2);g.add(m31);
+ var m31A=new THREE.Object3D();m31A.position.copy(m31.position);g.add(m31A);
+ register(5,"m31",m31A);
+ var m33=miniGalaxy("spiral",4.6,8000,.3,{arms:3,spread:.5,bulge:.05,hii:.16,dust:.1,nebula:12,globulars:16});
+ m33.position.set(19,-3,4);m33.rotation.set(.7,0,-.4);g.add(m33);
+ var m33A=new THREE.Object3D();m33A.position.copy(m33.position);g.add(m33A);
+ register(5,"m33",m33A);
+ var lmc=miniGalaxy("irregular",2.2,4200,.3,{bar:true,tarantula:true});
+ lmc.position.set(-13,-4.5,7);g.add(lmc);
+ var lmcA=new THREE.Object3D();lmcA.position.copy(lmc.position);g.add(lmcA);
+ register(5,"lmc",lmcA);
+ var smc=miniGalaxy("irregular",1.5,3000,.3);
+ smc.position.set(-15.5,-2,2);g.add(smc);
+ var smcA=new THREE.Object3D();smcA.position.copy(smc.position);g.add(smcA);
+ register(5,"smc",smcA);
+ /* 矮星系群 */
+ for(var i=0;i<14;i++){
+  var d=miniGalaxy(i%3?"elliptical":"irregular",rand(.7,1.4),1000,.26,
+   {flatten:rand(.45,.8),globulars:10});
+  d.position.set(rand(-22,24),rand(-9,9),rand(-14,12));g.add(d);
+ }
+ addLayer(5,g,mw.position.clone());
+}
+function filamentWeb(nodeCount,extent,pointsPerLine,pointSize){
+ if(LOW_END)pointsPerLine=Math.max(8,Math.floor(pointsPerLine*.45));
+ var grp=new THREE.Group(),nodes=[];
+ for(var i=0;i<nodeCount;i++)
+  nodes.push(new THREE.Vector3(gauss()*extent,gauss()*extent*.62,gauss()*extent*.8));
+ var linePts=[],pPos=[],pCol=[];
+ nodes.forEach(function(n,idx){
+  var near=nodes.map(function(m,j){return {j:j,d:n.distanceTo(m)};})
+   .filter(function(o){return o.j!==idx;}).sort(function(a,b){return a.d-b.d;}).slice(0,3);
+  near.forEach(function(o){
+   if(o.j<idx)return;
+   var m=nodes[o.j];linePts.push(n,m);
+   for(var k=0;k<pointsPerLine;k++){var t=Math.random();
+    var p=n.clone().lerp(m,t);p.x+=gauss()*1.1;p.y+=gauss()*1.1;p.z+=gauss()*1.1;
+    pPos.push(p.x,p.y,p.z);
+    var b=rand(.45,1);pCol.push(b*.85,b*.9,b);}
+  });
+  for(var c=0;c<(LOW_END?20:46);c++){ /* 节点星系团 */
+   pPos.push(n.x+gauss()*1.7,n.y+gauss()*1.7,n.z+gauss()*1.7);
+   pCol.push(1,rand(.75,.92),rand(.5,.75));}
+ });
+ var lg=new THREE.BufferGeometry().setFromPoints(linePts);
+ grp.add(new THREE.LineSegments(lg,new THREE.LineBasicMaterial({color:0x5d8fd0,transparent:true,opacity:.30})));
+ var pts=pointsObj(pPos,pCol,pointSize,.95);grp.add(pts);qualityPoints.push(pts);
+ nodes.forEach(function(n,ni){ /* 星系团节点辉光（核心亮度梯度） */
+  var gs=glowSprite(ni%3?"rgba(255,210,150,.75)":"rgba(170,200,255,.7)",
+   rand(2.2,4.2),.32);
+  gs.position.copy(n);grp.add(gs);qualitySprites.push(gs);
+ });
+ grp.userData.nodes=nodes;
+ return grp;
+}
+function buildClusterLayer(){
+ var g=new THREE.Group();
+ var web=filamentWeb(26,17,42,.3);g.add(web);
+ /* 拉尼亚凯亚流向示意：向巨引源汇聚的弧线 */
+ for(var i=0;i<9;i++){
+  var start=new THREE.Vector3(rand(-20,4),rand(-8,8),rand(-10,10));
+  var end=new THREE.Vector3(15,3,-4);
+  var mid=start.clone().lerp(end,.5);mid.y+=rand(2,6);
+  var curve=new THREE.QuadraticBezierCurve3(start,mid,end);
+  var line=new THREE.Line(new THREE.BufferGeometry().setFromPoints(curve.getPoints(40)),
+   new THREE.LineBasicMaterial({color:0xffc46b,transparent:true,opacity:.4}));
+  g.add(line);
+ }
+ var virgo=new THREE.Object3D();virgo.position.set(9,5,-5);g.add(virgo);
+ register(6,"virgo",virgo);
+ g.add(glowSprite("rgba(255,210,150,.8)",8,.6)).children;
+ var vg=g.children[g.children.length-1];vg.position.copy(virgo.position);
+ var lg=new THREE.Object3D();lg.position.set(-11,-3,2);g.add(lg);
+ register(6,"laniakea",lg,"本星系群 · 拉尼亚凯亚");
+ addLayer(6,g,lg.position.clone());
+}
+function buildWebLayer(){
+ var g=new THREE.Group();webGroup=filamentWeb(42,21,36,.31);g.add(webGroup);
+ var anchorObj=new THREE.Object3D();anchorObj.position.set(-8,1,0);g.add(anchorObj);
+ register(7,"laniakea",anchorObj,"拉尼亚凯亚（我们）");
+ var webLabel=new THREE.Object3D();webLabel.position.set(14,9,-6);g.add(webLabel);
+ register(7,"web",webLabel);
+ addLayer(7,g,anchorObj.position.clone());
+}
+function buildObservableLayer(){
+ var g=new THREE.Group();
+ var web=filamentWeb(36,17,30,.3);g.add(web);
+ /* CMB 壳层 */
+ var c=makeCanvas(512,256),cg=c.getContext("2d"),img=cg.createImageData(512,256),d=img.data;
+ for(var y=0;y<256;y++)for(var x=0;x<512;x++){
+  var n=fbm(x/512*9,y/256*4.5,9,77,5);
+  var i=(y*512+x)*4;
+  d[i]=52+n*86;d[i+1]=30+n*44;d[i+2]=78-n*26;d[i+3]=255;}
+ cg.putImageData(img,0,0);
+ var shell=new THREE.Mesh(new THREE.SphereGeometry(24,56,38),new THREE.MeshBasicMaterial({
+  map:canvasTex(c),side:THREE.BackSide,transparent:true,opacity:.34,depthWrite:false}));
+ g.add(shell);
+ var rim=new THREE.Mesh(new THREE.SphereGeometry(24.2,56,38),new THREE.ShaderMaterial({
+  uniforms:{uOpacity:{value:1}},transparent:true,side:THREE.BackSide,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:"varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+  fragmentShader:"uniform float uOpacity;varying vec3 vN;void main(){float i=pow(0.68-dot(vN,vec3(0.0,0.0,1.0)),3.0);gl_FragColor=vec4(0.85,0.55,0.35,1.0)*i*0.5*uOpacity;}"}));
+ g.add(rim);
+ var us=new THREE.Object3D();us.position.set(-6,2,0);g.add(us);
+ register(8,"laniakea",us,"我们所在位置");
+ var ob=new THREE.Object3D();ob.position.set(0,20,0);g.add(ob);
+ register(8,"observable",ob);
+ addLayer(8,g,us.position.clone());
+}
+function buildBackground(){
+ var pos=[],col=[];
+ for(var i=0;i<(LOW_END?1700:3200);i++){
+  var th=Math.random()*Math.PI*2,ph=Math.acos(rand(-1,1)),rr=420;
+  pos.push(rr*Math.sin(ph)*Math.cos(th),rr*Math.cos(ph),rr*Math.sin(ph)*Math.sin(th));
+  var b=rand(.35,1),warm=Math.random()<.25;
+  col.push(b,b*(warm?.85:.95),b*(warm?.7:1));}
+ var stars=pointsObj(pos,col,1.6,.95);stars.material.sizeAttenuation=false;stars.material.size=1.5;
+ scene.add(stars);
+ /* 银河带微光 */
+ for(var j=0;j<6;j++){
+  var s=glowSprite(j%2?"rgba(90,130,220,.35)":"rgba(170,140,220,.3)",rand(70,110),.08);
+  var a=j/6*Math.PI*2;
+  s.position.set(Math.cos(a)*380,Math.sin(a)*90,Math.sin(a)*380);scene.add(s);
+ }
+}
+
+/* ---------- 初始化 ---------- */
+function init(){
+ var container=document.getElementById("scene");
+ try{
+  renderer=new THREE.WebGLRenderer({antialias:!LOW_END,
+   powerPreference:LOW_END?"default":"high-performance",
+   preserveDrawingBuffer:!LOW_END,stencil:false});
+ }catch(webglErr){
+  showFallback("这台设备没能开启 3D 图形（WebGL），先给你看一幅静态宇宙图。"+
+   "换一个新版浏览器，或关掉其他占内存的页面后刷新，通常就能进入 3D。");
+  return;
+ }
+ renderer.outputColorSpace=THREE.SRGBColorSpace;
+ renderer.toneMapping=THREE.ACESFilmicToneMapping;
+ renderer.toneMappingExposure=1.06;
+ maxTexSize=renderer.capabilities.maxTextureSize;
+ if(maxTexSize<=2048)LOW_END=true;
+ allow8k=maxTexSize>=8192&&(navigator.deviceMemory==null||navigator.deviceMemory>=4)&&
+  (navigator.hardwareConcurrency||4)>=4;
+ container.appendChild(renderer.domElement);
+ renderer.domElement.addEventListener("webglcontextlost",function(e){
+  e.preventDefault();
+  var d=document.getElementById("err");d.style.display="block";
+  d.innerHTML="图形上下文丢失（手机内存不足时可能发生）。<button class='btn' onclick='location.reload()'>重新加载</button>";
+  setTimeout(function(){
+   if(d.style.display!=="none")
+    showFallback("3D 图形没能恢复（多半是内存不足）。先给你看一幅静态宇宙图，关掉其他页面后刷新再试。");
+  },5000);
+ });
+ renderer.domElement.addEventListener("webglcontextrestored",function(){
+  /* 上下文恢复后纹理/程序全部失效：逐个标记重传并立即重绘，
+     不然恢复后只剩黑屏和 DOM 标签。 */
+  var d=document.getElementById("err");if(d)d.style.display="none";
+  Object.keys(texCache).forEach(function(u){
+   if(texCache[u].tex)texCache[u].tex.needsUpdate=true;});
+  if(scene)scene.traverse(function(o){
+   if(!o.material)return;
+   (Array.isArray(o.material)?o.material:[o.material]).forEach(function(m){
+    ["map","normalMap","roughnessMap","displacementMap","emissiveMap","alphaMap"]
+     .forEach(function(k){if(m[k])m[k].needsUpdate=true;});
+    if(m.uniforms)Object.keys(m.uniforms).forEach(function(k){
+     var v=m.uniforms[k].value;
+     if(v&&v.isTexture)v.needsUpdate=true;
+     if(Array.isArray(v))v.forEach(function(t){if(t&&t.isTexture)t.needsUpdate=true;});
+    });
+    m.needsUpdate=true;
+   });
+  });
+  renderNow();
+ });
+ scene=new THREE.Scene();
+ scene.background=new THREE.Color(0x01030a);
+ camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,1200);
+ clock=new THREE.Clock();
+ STAR_TEX=starSpriteTex();
+ scene.add(new THREE.AmbientLight(0x8899bb,.55));
+ var sunDir=new THREE.DirectionalLight(0xfff1dd,2.4);
+ sunDir.position.set(60,22,34);scene.add(sunDir);
+ var fill=new THREE.DirectionalLight(0x4466aa,.35);fill.position.set(-50,-20,-40);scene.add(fill);
+ buildBackground();
+ buildEarthLayer();
+ buildUI();bindInput();setQuality(LOW_END?0:1,true);
+ if(LOW_END)setTimeout(function(){toast(NET_SLOW?
+  "网络较慢，已自动轻量加载：先出地球，其余逐层补齐":
+  "已按设备能力自动启用流畅模式，优先保证能打开；可在「功能」里调画质");},900);
+ else if(!WEBP_OK)setTimeout(function(){
+  toast("这个浏览器不支持高清纹理格式，已用程序纹理显示，功能不受影响");},900);
+ else setTimeout(function(){if(!MOBILE)setQuality(2,true);},2600);
+ scheduleLayerBuild(); /* 地球先出，其余尺度层空闲时逐层建 */
+ onResize();addEventListener("resize",onResize);
+ addEventListener("orientationchange",function(){setTimeout(onResize,120);});
+ if(window.visualViewport)visualViewport.addEventListener("resize",onResize);
+ document.addEventListener("visibilitychange",function(){
+  clock.getDelta();
+  if(!document.hidden)renderNow(); /* 回到前台立即补一帧，不留黑屏 */
+ });
+ addEventListener("pageshow",renderNow);
+ addEventListener("focus",renderNow);
+ selectEntry(ENTRIES[0],false,true);
+ animate();
+ var hideLoading=function(){var l=document.getElementById("loading");
+  if(!l)return;l.style.opacity="0";setTimeout(function(){l.remove();},650);};
+ Promise.race([WEBP_OK?loadTex(texURL("earth",LOW_END?512:1024),true)
+   :Promise.resolve(),
+  new Promise(function(r){setTimeout(r,LOW_END?700:1100);})])
+  .then(hideLoading).catch(hideLoading);
+ toast("从地球出发：滚轮或双指缩小，穿越到可观测宇宙");
+}
+/* 立即补绘一帧：setSize/setPixelRatio 会清空绘图缓冲，
+   若等下一帧 rAF 才画，中间呈现的就是全黑画布（只剩 DOM 标签）——
+   核查截图里地球全黑、正常截图没有，就是这个时序。 */
+function renderNow(){
+ if(!renderer||!scene||!camera)return;
+ try{renderer.render(scene,camera);}catch(err){}
+}
+function onResize(){
+ camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderNow();
+}
+/* ---------- 画质：真实改变像素比与粒子量 ---------- */
+var pixelCap=1.75,pixelNow=1.75,degrade=0;
+function applyRenderScale(){
+ var cap=Math.min(devicePixelRatio||1,pixelCap)*[1,1,1,.85,.75,.65][degrade];
+ pixelNow=Math.max(.7,cap);
+ renderer.setPixelRatio(pixelNow);onResize();
+ if(cityUniforms)cityUniforms.uPR.value=pixelNow;
+}
+function applyParticles(){
+ var frac=[.3,.68,1][state.quality]*[1,.65,.45,.45,.3,.3][degrade];
+ qualityPoints.forEach(function(p){
+  var total=p.geometry.attributes.position.count;
+  p.geometry.setDrawRange(0,Math.floor(total*frac));
+ });
+ qualitySprites.forEach(function(sp){sp.visible=degrade<2;});
+}
+function setQuality(q,silent){
+ state.quality=q;degrade=0;
+ pixelCap=[LOW_END?.85:1,1.6,2][q];
+ anisoNow=Math.min([2,8,16][q],renderer.capabilities.getMaxAnisotropy());
+ Object.keys(texCache).forEach(function(u){var r=texCache[u];
+  if(r.tex){r.tex.anisotropy=anisoNow;r.tex.needsUpdate=true;}});
+ LOD_ENTRIES.forEach(function(e){e.failed={};});
+ applyRenderScale();applyParticles();
+ document.querySelectorAll("#qualityGrp .btn").forEach(function(b){
+  b.classList.toggle("on",+b.dataset.q===q);});
+ if(!silent)toast(["流畅模式：纹理最高 512–1K，优先稳定",
+  "平衡模式：纹理最高 4K，地球近距离启用 8K 瓦片",
+  "高清模式：最高像素比"+(allow8k?"，月球可加载 8K 纹理":"（本机显存/纹理上限不足，封顶 4K）")][q]);
+}
+/* ---------- UI ---------- */
+var railBtns=[];
+function buildUI(){
+ var rail=document.getElementById("rail");
+ SCALE_INFO.forEach(function(s,i){
+  var b=document.createElement("button");
+  b.innerHTML="<i></i><span>"+["地球","地月","太阳","外围","银河","星系群","星系团","宇宙网","可观测"][i]+"</span>";
+  b.title=s.name;
+  b.onclick=function(){flyToScale(i);};
+  rail.appendChild(b);railBtns.push(b);
+ });
+ document.getElementById("zoom").addEventListener("input",function(e){
+  if(state.fixedEntry){e.target.value=state.S;
+   toast("固定视角中：先退出固定，再切换尺度");return;}
+  state.targetS=parseFloat(e.target.value);state.flight=null;});
+ document.getElementById("btnEarth").onclick=function(){
+  /* 真正重置：退出固定、清飞行、视角中心回原点、缩放与朝向复位，
+     不管之前贴在哪颗行星上，地球都回到画面中心 */
+  exitFixed(true);state.flight=null;state.pivot.set(0,0,0);
+  state.distZoom=1;state.targetS=0;state.theta=.6;state.phi=1.12;state.phiTarget=null;
+  earthTargetRot=-2.86;
+  if(highlightLine){earthSpin.remove(highlightLine);highlightLine=null;}
+  if(countryMarker){earthSpin.remove(countryMarker);countryMarker=null;}
+  if(cityMarker){earthSpin.remove(cityMarker);cityMarker=null;}
+  selectEntry(ENTRIES[0],false,true);toast("已返回地球");};
+ document.getElementById("btnUI").onclick=cycleUI;
+ var settingsEl=document.getElementById("settings");
+ document.getElementById("btnSettings").onclick=function(){
+  settingsEl.classList.toggle("open");
+  this.classList.toggle("on",settingsEl.classList.contains("open"));};
+ document.getElementById("btnSettingsClose").onclick=function(){
+  settingsEl.classList.remove("open");
+  document.getElementById("btnSettings").classList.remove("on");};
+ document.getElementById("restore").onclick=function(){setUI(0);};
+ document.querySelectorAll("#qualityGrp .btn").forEach(function(b){
+  b.onclick=function(){setQuality(+b.dataset.q);};});
+ document.getElementById("tglLabels").onclick=function(){
+  state.labels=!state.labels;this.classList.toggle("on",state.labels);
+  document.getElementById("labels").style.display=state.labels?"":"none";};
+ document.getElementById("tglOrbits").onclick=function(){
+  state.orbits=!state.orbits;this.classList.toggle("on",state.orbits);
+  scene.traverse(function(o){if(o.userData.isOrbit)o.visible=state.orbits;});};
+ document.getElementById("tglPause").onclick=function(){
+  state.paused=!state.paused;this.textContent=state.paused?"继续":"暂停";
+  this.classList.toggle("on",state.paused);};
+ document.getElementById("btnFocus").onclick=function(){
+  if(state.selected&&state.selected.obj){
+   flyToEntry(state.selected);
+   toast("正在飞向"+state.selected.name+"，到达后自由观察");
+  }else if(state.selected&&(state.selected.country||state.selected.city)){
+   selectEntry(state.selected,true);
+   toast("正在定位"+state.selected.name);
+  }else toast("该目标为区域标记，无法飞向");};
+ var infoEl=document.getElementById("info"),tglInfo=document.getElementById("tglInfo");
+ function setInfoOpen(open){infoEl.classList.toggle("closed",!open);
+  if(tglInfo)tglInfo.classList.toggle("on",open);}
+ window.__setInfoOpen=setInfoOpen;
+ document.getElementById("btnInfoClose").onclick=function(){setInfoOpen(false);};
+ if(tglInfo)tglInfo.onclick=function(){
+  setInfoOpen(infoEl.classList.contains("closed"));};
+ document.getElementById("btnFixed").onclick=function(){
+  if(state.fixedEntry&&state.selected===state.fixedEntry)exitFixed();
+  else setFixed(state.selected);};
+ document.getElementById("btnFreeView").onclick=function(){exitFixed();};
+ document.getElementById("btnFixedView").onclick=function(){
+  if(state.fixedEntry)exitFixed();else setFixed(state.selected);};
+ document.getElementById("btnDesc").onclick=function(){
+  document.getElementById("info").classList.toggle("showDesc");};
+}
+function setUI(mode){
+ state.ui=mode;
+ document.body.classList.toggle("ui-min",mode===1);
+ document.body.classList.toggle("ui-imm",mode===2);
+ document.getElementById("btnUI").textContent=["精简界面","沉浸模式","完整界面"][mode];
+ /* 精简/沉浸都保留右下角恢复按钮，手机上不用刷新就能回来 */
+ document.getElementById("restore").textContent=mode===1?"完整界面":"显示界面";
+}
+function cycleUI(){setUI((state.ui+1)%3);
+ toast(["完整界面","精简界面：点右下角「完整界面」恢复","沉浸模式：点右下角恢复"][state.ui]);}
+var toastTimer=null;
+function toast(msg){
+ var t=document.getElementById("toast");t.textContent=msg;t.style.opacity="1";
+ clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.style.opacity="0";},3200);
+}
+var PHI_PRESET=[1.12,1.15,1.02,1.02,.52,.78,.9,.9,.9];
+function updateViewBtns(){
+ var f=!!state.fixedEntry;
+ var a=document.getElementById("btnFreeView"),b=document.getElementById("btnFixedView"),
+     c=document.getElementById("btnFixed");
+ if(a)a.classList.toggle("on",!f);
+ if(b){b.classList.toggle("on",f);
+  b.textContent=f?"固定中："+state.fixedEntry.name:"固定当前天体";}
+ if(c)c.textContent=f&&state.selected===state.fixedEntry?"退出固定":"固定视角";
+}
+function setFixed(entry){
+ if(!entry||!entry.obj){toast("先点选一颗行星/天体，再固定视角");return;}
+ state.fixedEntry=entry;flyToEntry(entry);updateViewBtns();
+ toast("固定行星视角："+entry.name+"（绕行缩放看细节，可随时退出）");
+}
+function exitFixed(silent){
+ if(!state.fixedEntry)return;
+ state.fixedEntry=null;updateViewBtns();
+ if(!silent)toast("已退出固定视角，回到纯自由视角");
+}
+function entryRadius(entry){
+ if(entry&&entry.obj&&entry.obj.geometry&&entry.obj.geometry.parameters&&
+    entry.obj.geometry.parameters.radius)
+  return entry.obj.geometry.parameters.radius;
+ return 0;
+}
+function camBaseAt(S){
+ var camDist;
+ if(S<=0)camDist=SCALE_INFO[0].cam+S*9;
+ else{var lo=Math.floor(Math.min(7.999,S)),fr=S-lo;
+  camDist=SCALE_INFO[lo].cam*(1-fr)+SCALE_INFO[lo+1].cam*fr;}
+ return camDist*Math.max(1,Math.min(1.55,1.12/camera.aspect));
+}
+/* 相机最小距离按天体半径算：放大到贴近表面为止，钻不进内部、不透视 */
+function minZoomNow(){
+ var entry=state.fixedEntry||(state.flight&&state.flight.entry)||state.selected;
+ var r=entryRadius(entry);
+ if(!r)return .015;
+ var rw=r*Math.pow(6.2,entry.layer-state.S);
+ var factor=(entry.key==="earth"&&entry.layer===0)?1.78:1.5;
+ return Math.max(.008,Math.min(.92,rw*factor/camBaseAt(state.S)));
+}
+/* 一次性飞向目标：到达后不锁定、不跟随，相机保持纯自由视角。
+   固定视角中点选另一颗，固定目标同步换成新天体，不会被拽回旧天体。
+   到达距离按目标所在尺度层计算（跨尺度也一样），停在约 5.2 倍半径处看细节。 */
+function flyToEntry(entry){
+ if(!entry||!entry.obj)return;
+ if(state.fixedEntry&&state.fixedEntry!==entry){
+  state.fixedEntry=entry;updateViewBtns();
+ }
+ ensureLayers(entry.layer,1);
+ state.targetS=entry.layer;
+ var zoom=.55,r=entryRadius(entry);
+ if(r){
+  var base=SCALE_INFO[entry.layer].cam*
+   Math.max(1,Math.min(1.55,1.12/camera.aspect));
+  var factor=(entry.key==="earth"&&entry.layer===0)?1.78:1.5;
+  zoom=Math.max(r*factor/base,Math.min(.85,r*5.2/base));
+ }
+ state.flight={entry:entry,t:0,zoom:zoom,
+  transit:Math.max(zoom,Math.min(1,state.distZoom))};
+}
+function flyToScale(i){
+ if(state.fixedEntry){toast("固定视角中：先退出固定，再切换尺度");return;}
+ ensureLayers(i,1); /* 其余在过渡动画里逐帧补建，不一口气冻住 */
+ /* 尺度导航以各层中心为基准：视角中心与缩放一并复位，
+    不把上一颗行星的中心带到新尺度导致目标不在画面里 */
+ state.targetS=i;state.phiTarget=PHI_PRESET[i];state.flight=null;
+ state.pivot.set(0,0,0);state.distZoom=1;}
+function selectEntry(entry,fly,noOpen){
+ if(!entry)return;
+ state.selected=entry;
+ if(window.__setInfoOpen&&!noOpen)window.__setInfoOpen(true);
+ var info=entry.info;
+ document.getElementById("infoCat").textContent=info.cat;
+ document.getElementById("infoName").textContent=info.name;
+ document.getElementById("infoDl").innerHTML=info.rows.map(function(r){
+  return "<dt>"+r[0]+"</dt><dd>"+r[1]+"</dd>";}).join("");
+ document.getElementById("infoDesc").textContent=info.desc;
+ document.getElementById("infoSrc").textContent=info.src;
+ if(entry.country)highlightCountry(entry.country);
+ if(entry.city)highlightCity(entry.city);
+ if(fly){
+  state.targetS=entry.layer===0?(entry.city?-.38:-.25):entry.layer;
+  if(entry.obj)flyToEntry(entry);
+  else{exitFixed(true);
+   state.flight={entry:null,t:0,zoom:.65,transit:Math.max(.65,Math.min(1,state.distZoom))};}
+  if(entry.country)rotateEarthTo(entry.country[3],entry.country[2]);
+  if(entry.city)rotateEarthTo(entry.city[2],entry.city[3]);
+ }
+}
+var cityMarker=null;
+function highlightCity(cy){
+ if(highlightLine){earthSpin.remove(highlightLine);highlightLine=null;}
+ if(countryMarker){earthSpin.remove(countryMarker);countryMarker=null;}
+ if(cityMarker)earthSpin.remove(cityMarker);
+ cityMarker=glowSprite("rgba(255,217,122,.95)",1.1,.8);
+ cityMarker.position.copy(latLonToVec3(cy[2],cy[3],10.45));
+ earthSpin.add(cityMarker);
+}
+var earthTargetRot=null;
+function rotateEarthTo(lat,lon){
+ /* 把经纬度转到朝向相机一侧 */
+ earthTargetRot=-((lon+180)*Math.PI/180)+Math.PI/2+state.theta;
+}
+function highlightCountry(ct){
+ if(highlightLine){earthSpin.remove(highlightLine);highlightLine.geometry.dispose();}
+ var pts=[];
+ ct[5].forEach(function(ring){
+  for(var i=0;i<ring.length;i++){
+   pts.push(latLonToVec3(ring[i][1],ring[i][0],10.06));
+   pts.push(latLonToVec3(ring[(i+1)%ring.length][1],ring[(i+1)%ring.length][0],10.06));
+  }});
+ var geo=new THREE.BufferGeometry().setFromPoints(pts);
+ highlightLine=new THREE.LineSegments(geo,new THREE.LineBasicMaterial({color:0xffd97a,transparent:true,opacity:1}));
+ earthSpin.add(highlightLine);
+ if(countryMarker)earthSpin.remove(countryMarker);
+ countryMarker=glowSprite("rgba(255,217,122,.95)",1.3,.75);
+ countryMarker.position.copy(latLonToVec3(ct[3],ct[2],10.4));
+ earthSpin.add(countryMarker);
+}
+function pointInRing(lon,lat,ring){
+ var inside=false;
+ for(var i=0,j=ring.length-1;i<ring.length;j=i++){
+  var xi=ring[i][0],yi=ring[i][1],xj=ring[j][0],yj=ring[j][1];
+  if(((yi>lat)!==(yj>lat))&&(lon<(xj-xi)*(lat-yi)/(yj-yi)+xi))inside=!inside;
+ }
+ return inside;
+}
+function countryAt(lat,lon){
+ var list=window.COUNTRIES||[];
+ for(var i=0;i<list.length;i++){
+  var rings=list[i][5];
+  for(var r=0;r<rings.length;r++)if(pointInRing(lon,lat,rings[r]))return list[i];
+ }
+ return null;
+}
+
+/* ---------- 输入：自由视角拖动 / 滚轮 / 双指 / 平移 / 键盘 ---------- */
+function bindInput(){
+ var el=renderer.domElement,pointers={},lastPinch=0,moved=0,downAt=0,lastCentroid=null;
+ var gesturePinched=false; /* 本次手势出现过双指：松手后不许误判点选 */
+ el.addEventListener("contextmenu",function(e){e.preventDefault();});
+ /* 显式平移（右键/Shift 拖动、自由视角双指拖动）才退出固定；
+    固定视角下双指捏合的中心移动绝不走这里，固定目标保持不变。 */
+ function panBy(dx,dy){
+  var scale=(state.camDistCur||30)*.0016;
+  var right=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,0);
+  var up=new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld,1);
+  state.flight=null;exitFixed();
+  state.pivot.addScaledVector(right,-dx*scale).addScaledVector(up,dy*scale);
+  var maxPan=(state.camDistCur||30)*2.2;
+  if(state.pivot.length()>maxPan)state.pivot.setLength(maxPan);
+ }
+ function syncFlightZoom(){if(state.flight)state.flight.zoom=state.distZoom;}
+ el.addEventListener("pointerdown",function(e){
+  var first=Object.keys(pointers).length===0;
+  pointers[e.pointerId]={x:e.clientX,y:e.clientY};
+  if(first){moved=0;downAt=Date.now();gesturePinched=false;}
+  if(Object.keys(pointers).length>=2){
+   gesturePinched=true;lastPinch=0;lastCentroid=null; /* 双指落下先重置基线，第一帧不跳 */
+  }
+  try{el.setPointerCapture(e.pointerId);}catch(err){}});
+ el.addEventListener("pointermove",function(e){
+  var p=pointers[e.pointerId];if(!p)return;
+  var dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  var ids=Object.keys(pointers);
+  if(ids.length===2){
+   var a=pointers[ids[0]],b=pointers[ids[1]];
+   var dist=Math.hypot(a.x-b.x,a.y-b.y);
+   var centroid={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+   /* 固定视角：捏合中心怎么挪都不平移、不退固定，只按双指距离缩放，
+      相机始终绕固定天体；纯自由视角才允许双指拖动平移。 */
+   if(lastCentroid&&!state.fixedEntry)
+    panBy(centroid.x-lastCentroid.x,centroid.y-lastCentroid.y);
+   lastCentroid=centroid;
+   if(lastPinch>0&&dist>0){
+    var nz=state.distZoom*lastPinch/dist;
+    if(!state.fixedEntry&&nz>2.8&&dist<lastPinch)
+     state.targetS=clampS(state.targetS+(lastPinch-dist)*.004);
+    else{state.distZoom=Math.max(minZoomNow(),Math.min(2.8,nz));syncFlightZoom();}
+   }
+   lastPinch=dist;moved+=Math.abs(dx)+Math.abs(dy);return;
+  }
+  if(ids.length>2){moved+=Math.abs(dx)+Math.abs(dy);return;}
+  if(e.buttons===2||e.shiftKey){panBy(dx,dy);moved+=Math.abs(dx)+Math.abs(dy);return;}
+  moved+=Math.abs(dx)+Math.abs(dy);
+  state.phiTarget=null;state.theta-=dx*.0052;
+  state.phi=Math.max(.14,Math.min(Math.PI-.14,state.phi-dy*.0052));
+ });
+ function endPointer(e){
+  var wasTap=!gesturePinched&&moved<7&&Date.now()-downAt<420&&
+   Object.keys(pointers).length===1;
+  delete pointers[e.pointerId];lastPinch=0;lastCentroid=null;
+  if(Object.keys(pointers).length===0)gesturePinched=false;
+  if(wasTap)handleTap(e.clientX,e.clientY);
+ }
+ el.addEventListener("pointerup",endPointer);
+ el.addEventListener("pointercancel",function(e){
+  delete pointers[e.pointerId];lastPinch=0;lastCentroid=null;
+  if(Object.keys(pointers).length===0)gesturePinched=false;});
+ el.addEventListener("wheel",function(e){
+  e.preventDefault();
+  var nz2=state.distZoom*Math.exp(e.deltaY*.0012);
+  if(!state.fixedEntry&&nz2>2.8&&e.deltaY>0)
+   state.targetS=clampS(state.targetS+e.deltaY*.0016);
+  else{state.distZoom=Math.max(minZoomNow(),Math.min(2.8,nz2));syncFlightZoom();}
+ },{passive:false});
+ addEventListener("keydown",function(e){
+  /* 焦点在输入控件里时不触发快捷键（打字/调滑杆不会误切界面） */
+  var tg=e.target;
+  if(tg&&(tg.tagName==="INPUT"||tg.tagName==="TEXTAREA"||tg.tagName==="SELECT"||tg.isContentEditable))return;
+  state.keys[e.key.toLowerCase()]=true;
+  if(e.key==="+"||e.key==="="){state.distZoom=Math.max(minZoomNow(),state.distZoom*.72);syncFlightZoom();}
+  if(e.key==="-"||e.key==="_"){state.distZoom=Math.min(2.8,state.distZoom*1.38);syncFlightZoom();}
+  if(e.key.toLowerCase()==="h")cycleUI();
+ });
+ addEventListener("keyup",function(e){state.keys[e.key.toLowerCase()]=false;});
+}
+function clampS(s){return Math.max(-.45,Math.min(8,s));}
+var raycaster=new THREE.Raycaster();
+function visibleChain(obj){
+ for(var o=obj;o;o=o.parent)if(!o.visible)return false;
+ return true;
+}
+function handleTap(x,y){
+ var ndc=new THREE.Vector2(x/innerWidth*2-1,-(y/innerHeight)*2+1);
+ raycaster.setFromCamera(ndc,camera);
+ /* 过渡期画面里实际可见的实体都可点（提前露出的月亮、正在渐隐的行星），
+    已交接隐藏的旧实体不可点，不再有尺度交界处的点选死区 */
+ var targets=PICKABLES.filter(function(m){
+  if(!m.userData.entry||!visibleChain(m))return false;
+  var L=LAYERS[m.userData.entry.layer];
+  if(L&&!L.group.visible)return false;
+  if(m.material&&m.material.transparent&&m.material.opacity<.18)return false;
+  return true;});
+ var hits=raycaster.intersectObjects(targets,false);
+ if(!hits.length)return;
+ var entry=hits[0].object.userData.entry;
+ if(entry.key==="earth"&&entry.layer===0){
+  /* 换算点击经纬度找国家 */
+  var local=earthSpin.worldToLocal(hits[0].point.clone()).normalize();
+  var lat=Math.asin(local.y)*180/Math.PI;
+  var lon=Math.atan2(local.z,-local.x)*180/Math.PI-180;
+  if(lon<-180)lon+=360;
+  var tierShow=state.S<-.25?3:state.S<-.02?2:1,bestCity=null,bestD=1e9;
+  CITIES.forEach(function(cy){
+   if(cy[4]>tierShow)return;
+   var dLat=cy[2]-lat,dLon=(cy[3]-lon)*Math.cos(lat*Math.PI/180);
+   var d=Math.hypot(dLat,dLon);
+   if(d<bestD){bestD=d;bestCity=cy;}
+  });
+  if(bestCity&&bestD<(state.S<-.4?1.7:2.7)){
+   var ce2=ENTRIES.find(function(e){return e.city===bestCity;});
+   if(ce2){selectEntry(ce2,false);toast(bestCity[0]+" · "+bestCity[1]);return;}
+  }
+  var ct=countryAt(lat,lon);
+  if(ct){
+   var ce=ENTRIES.find(function(e){return e.country===ct;});
+   if(ce){selectEntry(ce,false);toast(ct[0]+" · "+lat.toFixed(1)+"°, "+lon.toFixed(1)+"°");return;}
+  }
+ }
+ selectEntry(entry,false);
+ if(entry.obj){flyToEntry(entry);
+  toast("正在飞向"+entry.name+"，到达后自由观察");}
+}
+/* ---------- 标签投影 ---------- */
+var labelPool=[];
+function getLabel(i){
+ if(!labelPool[i]){
+  var b=document.createElement("button");b.type="button";b.className="lbl";
+  document.getElementById("labels").appendChild(b);labelPool[i]=b;
+ }
+ return labelPool[i];
+}
+var _v=new THREE.Vector3(),_camDir=new THREE.Vector3();
+function updateLabels(){
+ if(!state.labels)return;
+ var cur=Math.round(Math.max(0,state.S));
+ var items=[];
+ if(cur===0&&state.S<.45){
+  /* 国家名：按面积优先 + 朝向相机 + 密度随缩放 */
+  var maxN=state.S<-.3?14:10;
+  var camLocal=earthSpin.worldToLocal(camera.position.clone()).normalize();
+  var list=(window.COUNTRIES||[]).slice(0,90);
+  for(var i=0;i<list.length&&items.length<maxN;i++){
+   var ct=list[i];
+   var p=latLonToVec3(ct[3],ct[2],10.15);
+   if(p.clone().normalize().dot(camLocal)<.32)continue;
+   items.push({text:ct[0],cls:"lbl country",world:earthSpin.localToWorld(p.clone()),
+    country:ct});
+  }
+  if(state.S>.25&&moonMesh&&moonEntry&&visibleChain(moonMesh)){moonMesh.getWorldPosition(_v);
+   items.push({text:"月球",cls:"lbl"+(state.selected===moonEntry?" sel":""),
+    world:_v.clone(),entry:moonEntry});}
+  var tierShow2=state.S<-.25?3:state.S<-.02?2:1;
+  if(cityUniforms)cityUniforms.uTier.value=tierShow2;
+  var maxCity=[0,16,24,32][tierShow2],cityCount=0;
+  for(var tier=1;tier<=tierShow2&&cityCount<maxCity;tier++){
+   for(var ci=0;ci<CITIES.length&&cityCount<maxCity;ci++){
+    var cy=CITIES[ci];if(cy[4]!==tier)continue;
+    var cp=latLonToVec3(cy[2],cy[3],10.15);
+    if(cp.clone().normalize().dot(camLocal)<.30)continue;
+    items.push({text:cy[0],cls:"lbl city"+(tier===1?" t1":""),
+     world:earthSpin.localToWorld(cp.clone()),city:cy});
+    cityCount++;
+   }
+  }
+ }else{
+  LABEL_OBJS.forEach(function(e){
+   if(e.layer!==cur||!e.obj||!visibleChain(e.obj))return;
+   e.obj.getWorldPosition(_v);
+   items.push({text:e.name,cls:"lbl"+(state.selected===e?" sel":""),
+    world:_v.clone(),entry:e});
+  });
+ }
+ items=items.slice(0,48);var placed=[];
+ /* 遮挡检测：标签目标被其他实体挡住时隐藏，不隔着星球显示名字 */
+ var occluders=[];
+ PICKABLES.forEach(function(m){
+  var r=entryRadius(m.userData.entry);
+  if(!r||!visibleChain(m))return;
+  var L=LAYERS[m.userData.entry.layer];
+  if(L&&!L.group.visible)return;
+  var c=new THREE.Vector3();m.getWorldPosition(c);
+  var sc=new THREE.Vector3();m.getWorldScale(sc);
+  occluders.push({obj:m,center:c,r:r*Math.abs(sc.x)});
+ });
+ camera.getWorldDirection(_camDir);
+ for(var k=0;k<Math.max(items.length,labelPool.length);k++){
+  var el=getLabel(k);
+  if(k>=items.length){el.style.display="none";continue;}
+  var it=items[k];
+  var toIt=it.world.clone().sub(camera.position);
+  var distIt=toIt.length();
+  if(toIt.dot(_camDir)<=0){el.style.display="none";continue;} /* 相机背后 */
+  if(it.entry&&it.entry.obj){
+   var ownR=entryRadius(it.entry);
+   if(ownR){var os=new THREE.Vector3();it.entry.obj.getWorldScale(os);
+    ownR*=Math.abs(os.x);}
+   var occluded=false,dirIt=toIt.clone().normalize();
+   for(var oi=0;oi<occluders.length;oi++){
+    var oc=occluders[oi];
+    if(oc.obj===it.entry.obj)continue;
+    var rel=oc.center.clone().sub(camera.position);
+    var along=rel.dot(dirIt);
+    if(along<=0||along>=distIt-Math.max(ownR*.5,.01))continue;
+    var perp2=rel.lengthSq()-along*along;
+    if(perp2<oc.r*oc.r*.92){occluded=true;break;}
+   }
+   if(occluded){el.style.display="none";continue;}
+  }
+  _v.copy(it.world).project(camera);
+  if(_v.z>1||_v.z<-1||Math.abs(_v.x)>1.06||Math.abs(_v.y)>1.06){el.style.display="none";continue;}
+  var lw=it.text.length*12+16;
+  /* 边缘裁切修复：标签整体钳进画面内，不被屏幕边切掉一半 */
+  var px=Math.max(lw/2+3,Math.min(innerWidth-lw/2-3,(_v.x*.5+.5)*innerWidth));
+  var py=Math.max(40,Math.min(innerHeight-8,(-_v.y*.5+.5)*innerHeight));
+  var overlap=false;
+  for(var pi=0;pi<placed.length;pi++){
+   if(Math.abs(placed[pi][0]-px)<(placed[pi][2]+lw)/2&&Math.abs(placed[pi][1]-py)<21){overlap=true;break;}
+  }
+  if(overlap){el.style.display="none";continue;}
+  placed.push([px,py,lw]);
+  el.style.display="";el.className=it.cls;el.textContent=it.text;
+  el.style.left=px+"px";el.style.top=py+"px";
+  (function(it2,el2){
+   el2.onclick=function(){
+    if(it2.city){
+     var ce3=ENTRIES.find(function(e){return e.city===it2.city;});
+     if(ce3)selectEntry(ce3,false);
+    }else if(it2.country){
+     var ce=ENTRIES.find(function(e){return e.country===it2.country;});
+     if(ce)selectEntry(ce,false);
+    }else if(it2.entry){selectEntry(it2.entry,false);
+     if(it2.entry.obj)flyToEntry(it2.entry);}
+   };
+  })(it,el);
+ }
+}
+/* ---------- 主循环：连续多尺度 ---------- */
+var fpsAcc=0,fpsN=0,fpsTimer=0,lastScaleIdx=-1;
+function layerOpacity(i,S){
+ var o=1;
+ if(i>0)o=Math.min(o,smooth(i-.58,i-.25,S));
+ if(i<8)o=Math.min(o,1-smooth(i+.1,i+.42,S));
+ return o;
+}
+/* 同一天体单实体切换：尺寸/位置/自转对齐，切换点前后只有一个实体 */
+function dupControl(aObj,bObj,swapS,comp,fullS,S){
+ if(!aObj||!bObj)return;
+ aObj.visible=S<swapS;bObj.visible=S>=swapS;
+ var c=comp+(1-comp)*smooth(swapS,fullS,S);
+ bObj.scale.setScalar(c);
+}
+function clamp01(v){return Math.max(0,Math.min(1,v));}
+function smooth(a,b,x){var t=clamp01((x-a)/(b-a));return t*t*(3-2*t);}
+function animate(){
+ requestAnimationFrame(animate);
+ var rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
+ var t=clock.elapsedTime;
+ /* 尺度平滑逼近（连续缩放核心） */
+ state.S+=(state.targetS-state.S)*Math.min(1,dt*3.2);
+ if(state.phiTarget!=null){state.phi+=(state.phiTarget-state.phi)*Math.min(1,dt*1.8);
+  if(Math.abs(state.phiTarget-state.phi)<.01)state.phiTarget=null;}
+ if(Math.abs(state.targetS-state.S)<.0004)state.S=state.targetS;
+ var S=state.S;
+ if(state.targetS>builtLayerCount-.55)ensureLayers(Math.ceil(state.targetS),1);
+ var zoomEl=document.getElementById("zoom");
+ if(document.activeElement!==zoomEl)zoomEl.value=S;
+ /* 动态锚点：跟随旋转中的地球 / 太阳位置，保证连续缩放对齐 */
+ if(LAYERS[2]&&LAYERS[2].group.userData.earthPivot){
+  LAYERS[2].anchor.set(16,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),
+   LAYERS[2].group.userData.earthPivot.rotation.y);}
+ if(LAYERS[4]&&galaxyGroup&&LAYERS[4].group.userData.sunPos){
+  LAYERS[4].anchor.copy(LAYERS[4].group.userData.sunPos).applyEuler(galaxyGroup.rotation);}
+ for(var i=0;i<9;i++){
+  var L=LAYERS[i];if(!L)continue;
+  var scale=Math.pow(6.2,i-S);
+  var op=layerOpacity(i,S);
+  L.group.visible=(op>.0005||(i===1&&S>.25)||
+   ((i===2||i===3)&&S>i+.42&&S<i+.88))&&scale<40&&scale>.02;
+  /* 地月层提前露月亮；太阳系/外围层延长到实体渐隐结束，不突然消失 */
+  if(!L.group.visible)continue;
+  L.group.scale.setScalar(scale);
+  /* 锚点对齐：过渡前期把上一级焦点保持在画面中心，后期展开到本级中心 */
+  var blend=1-smooth(i-.38,i+.05,S);
+  if(i===0)blend=0;
+  L.group.position.copy(L.anchor).multiplyScalar(-scale*blend);
+  L.fade.forEach(function(m){
+   var base=m.userData.baseOpacity==null?1:m.userData.baseOpacity;
+   if(m.uniforms&&m.uniforms.uOpacity)m.uniforms.uOpacity.value=base*op;
+   else m.opacity=base*op;
+  });
+ }
+ /* 单实体天体切换（消除重影） */
+ dupControl(earthMain,earthL1,.42,10/(3.4*6.2),1,S);
+ dupControl(earthL1,earthL2Grp,1.42,3.4/6.2,2,S);
+ dupControl(sunMainGrp,sunOuterGrp,2.42,3.7/(1.5*6.2),3,S);
+ dupControl(galaxyBodyGrp,mwMini,4.42,21/(7.5*6.2),5,S);
+ if(earthL1){earthL1.rotation.y=earthSpin.rotation.y;
+  earthL1.userData.clouds.rotation.y=earthMain.userData.clouds.rotation.y;}
+ if(earthL2Grp&&earthL2Pivot){
+  earthL2Grp.rotation.y=earthSpin.rotation.y-earthL2Pivot.rotation.y-
+   earthL2Grp.userData.sphere.rotation.y;
+  earthL2Grp.userData.clouds.rotation.y=earthMain.userData.clouds.rotation.y;}
+ if(sunOuterGrp&&sunMesh){
+  sunOuterGrp.children[0].rotation.y=sunMesh.rotation.y;
+  if(LAYERS[2]&&S>2.1&&S<3.2){
+   var drift=1-smooth(2.42,3,S);
+   sunOuterGrp.position.copy(LAYERS[2].group.position)
+    .divideScalar(Math.pow(6.2,3-S)).multiplyScalar(drift);
+  }else sunOuterGrp.position.set(0,0,0);
+ }
+ if(mwMini&&galaxyGroup)mwMini.rotation.copy(galaxyGroup.rotation);
+ /* 地月→太阳系交接对齐：地月层地球偏左 1.2，交接点世界偏移 -0.56，
+    太阳系层先带上同一偏移再平滑收掉，地球月亮不横跳 */
+ if(LAYERS[2]&&S>1.42&&S<2.1&&LAYERS[2].group.visible)
+  LAYERS[2].group.position.x+=-1.2*Math.pow(6.2,1-1.42)*(1-smooth(1.42,1.95,S));
+ /* 实体层间渐隐：行星等在下一层展开期间缩小渐隐，不在交界处突然消失；
+    渐入与本层淡入同步。地球/月亮/太阳为单实体交接，另行收尾渐隐。 */
+ SOLID_FADE.forEach(function(sf){
+  var fade=smooth(sf.layer-.58,sf.layer-.25,S)*(1-smooth(sf.layer+.42,sf.layer+.85,S));
+  sf.mesh.material.opacity=fade;
+  sf.mesh.visible=fade>.015;
+ });
+ var tailFade=1-smooth(2.42,2.85,S);
+ if(earthL2Grp){
+  earthL2Grp.userData.mats[0].color.setScalar(Math.max(tailFade,.001));
+  earthL2Grp.userData.mats[1].opacity=.85*tailFade;
+  earthL2Grp.userData.mats[2].uniforms.uOpacity.value=tailFade;
+ }
+ if(solarMoonMesh){
+  solarMoonMesh.material.color.setScalar(Math.max(tailFade,.001));
+  solarMoonMesh.material.emissiveIntensity=tailFade;
+ }
+ if(sunOuterGrp&&sunOuterGrp.children[0])
+  sunOuterGrp.children[0].material.color.setScalar(
+   Math.max(1-smooth(3.42,3.85,S),.001));
+ /* 尺度 HUD */
+ var idx=Math.round(Math.max(0,Math.min(8,S)));
+ if(idx!==lastScaleIdx){
+  lastScaleIdx=idx;
+  document.getElementById("scaleName").textContent=SCALE_INFO[idx].name;
+  document.getElementById("scaleReal").textContent=SCALE_INFO[idx].real;
+  railBtns.forEach(function(b,j){b.classList.toggle("on",j===idx);});
+ }
+ /* 天体运动 */
+ if(!state.paused){
+  var sp=REDUCED?.35:1;
+  if(earthTargetRot!=null){
+   var diff=earthTargetRot-earthSpin.rotation.y;
+   diff=Math.atan2(Math.sin(diff),Math.cos(diff));
+   earthSpin.rotation.y+=diff*Math.min(1,dt*2.4);
+   if(Math.abs(diff)<.01)earthTargetRot=null;
+  }else earthSpin.rotation.y+=dt*.014*sp;
+  earthMain.userData.clouds.rotation.y+=dt*.02*sp;
+  if(moonPivot){moonPivot.rotation.y+=dt*.04*sp;moonMesh.rotation.y+=dt*.04*sp;}
+  planetPivots.forEach(function(p){
+   p.pivot.rotation.y+=dt*p.speed*.38*sp;
+   if(p.spin)p.spin.rotation.y+=dt*(p.spinSpeed||.5)*sp;
+  });
+  if(sunMesh)sunMesh.rotation.y+=dt*.02*sp;
+  if(galaxyGroup)galaxyGroup.rotation.y+=dt*.006*sp;
+  var solar=LAYERS[2]&&LAYERS[2].group;
+  if(solar&&solar.userData.comet){
+   var cm=solar.userData.comet;cm.t+=dt*.07*sp;
+   var ca=cm.t;
+   cm.body.position.set(Math.cos(ca)*26+14,0,Math.sin(ca)*13.5);
+   var toSun=Math.atan2(-cm.body.position.z,-cm.body.position.x);
+   cm.tail.rotation.y=-toSun;
+  }
+  if(LAYERS[4]&&LAYERS[4].group.userData.sunRing){
+   var ring=LAYERS[4].group.userData.sunRing;
+   var pul=1+Math.sin(t*2.4)*.18;ring.scale.set(pul,pul,1);
+  }
+ }
+ /* 相机 */
+ var camDist=camBaseAt(S);
+ if(state.flight){
+  var fl=state.flight;fl.t+=dt;
+  var dest=new THREE.Vector3();
+  if(fl.entry&&fl.entry.obj)fl.entry.obj.getWorldPosition(dest);
+  if(Math.abs(state.targetS-S)>.07){
+   /* 第一段跨尺度：视角中心先回层中心（锚点对齐的焦点），
+      不追目标在旧尺度下的巨大世界坐标，避免到达时偏离目标 */
+   state.pivot.lerp(new THREE.Vector3(),Math.min(1,dt*2.6));
+   state.distZoom+=(fl.transit-state.distZoom)*Math.min(1,dt*2.6);
+  }else{
+   /* 第二段层内飞行：贴到目标中心并收紧到细节距离 */
+   state.pivot.lerp(dest,Math.min(1,dt*4.6));
+   state.distZoom+=(fl.zoom-state.distZoom)*Math.min(1,dt*3.6);
+   var arriveR=Math.max(.06,entryRadius(fl.entry)*.1);
+   if(fl.t>.35&&state.pivot.distanceTo(dest)<arriveR&&
+      Math.abs(state.distZoom-fl.zoom)<fl.zoom*.14+.004)
+    state.flight=null; /* 到达后释放，不持续锁定（固定视角除外） */
+  }
+  if(fl.t>5)state.flight=null; /* 超时兜底，不无限飞行 */
+ }else if(state.fixedEntry&&state.fixedEntry.obj){
+  state.fixedEntry.obj.getWorldPosition(state.pivot); /* 固定视角跟随所选天体 */
+ }
+ if(!state.flight&&!state.fixedEntry&&S!==state.prevS)
+  state.pivot.multiplyScalar(Math.pow(6.2,-(S-state.prevS)));
+ state.prevS=S;
+ camDist*=state.distZoom;
+ var focus=state.pivot;
+ if(!state.camDistCur)state.camDistCur=camDist;
+ state.camDistCur+=(camDist-state.camDistCur)*Math.min(1,dt*4);
+ camDist=state.camDistCur;
+ camera.position.set(
+  Math.sin(state.phi)*Math.sin(state.theta),
+  Math.cos(state.phi),
+  Math.sin(state.phi)*Math.cos(state.theta)).multiplyScalar(camDist).add(focus);
+ /* 实体碰撞：相机离任一可见天体表面保持最小距离，
+    地球停在国家+主要城市级（1.78 倍半径），其他天体 1.28 倍半径，
+    纯自由/固定视角都钻不进内部、不出现透视 */
+ PICKABLES.forEach(function(m){
+  var r=entryRadius(m.userData.entry);
+  if(!r||!visibleChain(m))return;
+  var L=LAYERS[m.userData.entry.layer];
+  if(L&&!L.group.visible)return;
+  var c=new THREE.Vector3();m.getWorldPosition(c);
+  var sc2=new THREE.Vector3();m.getWorldScale(sc2);
+  var minD=r*Math.abs(sc2.x)*
+   ((m.userData.entry.key==="earth"&&m.userData.entry.layer===0)?1.78:1.28);
+  var off=camera.position.clone().sub(c),d=off.length();
+  if(d<minD){
+   if(d<.0001)off.set(0,0,1);
+   camera.position.copy(c).addScaledVector(off.normalize(),minD);
+  }
+ });
+ camera.lookAt(focus);
+ /* 月亮全程可见：过渡期轨道做位置补偿（世界轨道半径保持 8，
+    不随层缩放冲出画外），亮度渐入但始终不透明实体；
+    缩小到远处时保最小可见尺寸；S=1.42 与太阳系小月亮单实体交接，
+    角度同步、尺寸对齐，不重影、不透视（转到地球背面被挡是实体遮挡）。 */
+ if(moonMesh&&moonPivot){
+  var mk=S<1?Math.pow(6.2,S-1):1;
+  moonPivot.scale.setScalar(mk);
+  var mf=smooth(.25,.58,S);
+  moonMesh.material.color.setScalar(.34+.66*mf);
+  moonMesh.material.emissiveIntensity=mf;
+  if(moonOrbitLine)moonOrbitLine.material.opacity=.58*mf*(S>1?layerOpacity(1,S):1);
+  moonMesh.visible=S<1.42;
+  var mWorldR=Math.pow(6.2,1-S)*mk; /* 月亮基础世界半径（r=1） */
+  moonMesh.scale.setScalar(Math.max(1,Math.min(2.3,camDist*.008/Math.max(.001,mWorldR))));
+ }
+ if(solarMoonMesh&&solarMoonPivot){
+  solarMoonMesh.visible=S>=1.42;
+  var sc=3.4/6.2+(1-3.4/6.2)*smooth(1.42,2,S); /* 与地球单实体补偿同因子 */
+  solarMoonPivot.scale.setScalar(sc);
+  if(moonPivot&&earthL2Pivot)
+   solarMoonPivot.rotation.y=moonPivot.rotation.y-earthL2Pivot.rotation.y;
+  var sCoeff=.008+(.0055-.008)*smooth(1.42,2,S);
+  solarMoonMesh.scale.setScalar(Math.max(1,Math.min(2.3,
+   camDist*sCoeff/Math.max(.001,.295*Math.pow(6.2,2-S)*sc))));
+ }
+ updateLOD(dt);
+ var sunWorldDir=new THREE.Vector3(60,22,34).normalize();
+ earthMats.forEach(function(m){
+  if(!m.userData.mesh)return;
+  var q=m.userData.mesh.getWorldQuaternion(new THREE.Quaternion()).invert();
+  m.userData.earthU.uSunDirObj.value.copy(sunWorldDir).applyQuaternion(q);
+ });
+ if(cityUniforms)cityUniforms.uOpacity.value=clamp01(1-(S-.12)/.3);
+ renderer.render(scene,camera);
+ updateLabels();
+ if((fpsN%18)===0&&state.selected){
+  var live=document.getElementById("infoLive");
+  if(live){
+   var distTxt="—";
+   if(state.selected.obj){state.selected.obj.getWorldPosition(_v);
+    distTxt=camera.position.distanceTo(_v).toFixed(1)+" 显示单位";}
+   var coordTxt=state.selected.obj?(" · 目标坐标 ("+_v.x.toFixed(1)+", "+_v.y.toFixed(1)+", "+_v.z.toFixed(1)+")"):"";
+   live.textContent="镜头距离 "+distTxt+coordTxt+" · 真实跨度："+SCALE_INFO[idx].real.split("·")[0]+"（显示经对数压缩）";
+  }
+ }
+ /* 动态降载：先减粒子/星云，再降像素比；近景纹理等级不降 */
+ fpsAcc+=rawDt;fpsN++;fpsTimer+=rawDt;
+ if(fpsTimer>2.2){
+  var fps=fpsN/Math.max(fpsAcc,.001);
+  if(fps<26&&degrade<5){degrade++;applyRenderScale();applyParticles();}
+  else if(fps>56&&degrade>0){degrade--;applyRenderScale();applyParticles();}
+  var texMB=0;Object.keys(texCache).forEach(function(u){texMB+=texCache[u].bytes;});
+  var perf=document.getElementById("perf");
+  if(perf)perf.textContent="渲染 "+renderer.domElement.width+"×"+renderer.domElement.height+
+   " @"+pixelNow.toFixed(2)+"x · "+Math.round(fps)+" FPS\n"+lodSummary()+
+   " · 纹理显存≈"+Math.round(texMB/1048576)+"MB"+
+   (texLoading?" · 加载中 "+texLoading:"")+(degrade?" · 动态降载 "+degrade:"")+
+   (LOW_END?" · 自动流畅档":"")+(NET_SLOW?" · 慢网轻量":"");
+  fpsAcc=0;fpsN=0;fpsTimer=0;
+ }
+}
+function boot(){
+ if(typeof THREE==="undefined"){
+  showFallback("3D 引擎没加载成功，多半是网络中断。先给你看一幅静态宇宙图，检查网络后刷新再试。");
+  return;
+ }
+ try{init();}catch(err){
+  showFallback("打开时出了点问题（"+err.message+"）。先给你看一幅静态宇宙图，关掉其他占内存的页面后刷新，通常就能恢复。");
+ }}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){setTimeout(boot,30);});
+else setTimeout(boot,30);
+</script>
+</body>
+</html>
