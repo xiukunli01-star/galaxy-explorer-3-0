@@ -199,7 +199,7 @@ function showFallback(msg){
  fb.style.display="block";
  var cv=document.getElementById("fallbackCanvas"),g=cv.getContext("2d");
  if(!g)return;
- var dpr=Math.min(window.devicePixelRatio||1,1.5);
+ var dpr=Math.min(window.devicePixelRatio||1,2.5);
  cv.width=innerWidth*dpr;cv.height=innerHeight*dpr;g.scale(dpr,dpr);
  var W=innerWidth,H=innerHeight,cx=W/2,cy=H*.38;
  g.fillStyle="#01030a";g.fillRect(0,0,W,H);
@@ -1494,29 +1494,57 @@ function renderNow(){
  try{renderer.render(scene,camera);}catch(err){}
 }
 function onResize(){
+ /* 旋转/改窗口后按新尺寸重算像素比（总像素预算随尺寸变），
+    变化明显才真的重设，避免 visualViewport 频繁触发时反复重分配缓冲 */
+ var pr=computePixelNow();
+ if(Math.abs(pr-pixelNow)>.005){pixelNow=pr;renderer.setPixelRatio(pr);
+  if(cityUniforms)cityUniforms.uPR.value=pixelNow;}
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
  renderer.setSize(innerWidth,innerHeight);
- renderNow();
+ renderNow();updatePerf();
 }
-/* ---------- 画质：真实改变像素比与粒子量 ---------- */
-var pixelCap=1.75,pixelNow=1.75,degrade=0;
+/* ---------- 画质：真实改变像素比与粒子量 ----------
+   像素比上限：流畅 1x（低端机 .85x）/ 平衡 2.25x / 高清用满设备像素比，
+   不再封顶 2x——主流手机设备像素比 2.6–3.5，封顶 2 就是发糊的原因。
+   唯一保留的硬上限是总像素预算：超大屏/高倍缩放时按比例收一点，
+   防止帧缓冲过大把显存撑爆崩溃；手机全屏远低于预算，等于用满。 */
+var pixelCap=2.25,pixelNow=1,degrade=0,lastFps=0,goodStreak=0;
+var DEGRADE_SCALE=[1,.92,.84,.75,.66,.57,.5];
+function computePixelNow(){
+ var pr=Math.min(devicePixelRatio||1,pixelCap)*DEGRADE_SCALE[degrade];
+ var budget=[6e6,9e6,12e6][state.quality];
+ var cssPx=Math.max(1,innerWidth*innerHeight);
+ pr=Math.min(pr,Math.sqrt(budget/cssPx),8192/Math.max(innerWidth,innerHeight,1));
+ return Math.max(.6,pr);
+}
 function applyRenderScale(){
- var cap=Math.min(devicePixelRatio||1,pixelCap)*[1,1,1,.85,.75,.65][degrade];
- pixelNow=Math.max(.7,cap);
+ pixelNow=computePixelNow();
  renderer.setPixelRatio(pixelNow);onResize();
  if(cityUniforms)cityUniforms.uPR.value=pixelNow;
 }
 function applyParticles(){
- var frac=[.3,.68,1][state.quality]*[1,.65,.45,.45,.3,.3][degrade];
+ var frac=[.3,.68,1][state.quality]*[1,.7,.5,.4,.3,.25,.2][degrade];
  qualityPoints.forEach(function(p){
   var total=p.geometry.attributes.position.count;
   p.geometry.setDrawRange(0,Math.floor(total*frac));
  });
  qualitySprites.forEach(function(sp){sp.visible=degrade<2;});
 }
+/* 功能面板的渲染数值永远是画布的真实尺寸/真实像素比，
+   切画质、动态降载、旋转后立即同步，不等下一轮 FPS 统计 */
+function updatePerf(){
+ var perf=document.getElementById("perf");if(!perf||!renderer)return;
+ var texMB=0;Object.keys(texCache).forEach(function(u){texMB+=texCache[u].bytes;});
+ perf.textContent="渲染 "+renderer.domElement.width+"×"+renderer.domElement.height+
+  " @"+pixelNow.toFixed(2)+"x（设备 "+(devicePixelRatio||1).toFixed(2)+"x）· "+
+  (lastFps?Math.round(lastFps)+" FPS":"FPS —")+"\n"+lodSummary()+
+  " · 纹理显存≈"+Math.round(texMB/1048576)+"MB"+
+  (texLoading?" · 加载中 "+texLoading:"")+(degrade?" · 动态降载 "+degrade:"")+
+  (LOW_END?" · 自动流畅档":"")+(NET_SLOW?" · 慢网轻量":"");
+}
 function setQuality(q,silent){
- state.quality=q;degrade=0;
- pixelCap=[LOW_END?.85:1,1.6,2][q];
+ state.quality=q;degrade=0;goodStreak=0;
+ pixelCap=[LOW_END?.85:1,2.25,devicePixelRatio||1][q];
  anisoNow=Math.min([2,8,16][q],renderer.capabilities.getMaxAnisotropy());
  Object.keys(texCache).forEach(function(u){var r=texCache[u];
   if(r.tex){r.tex.anisotropy=anisoNow;r.tex.needsUpdate=true;}});
@@ -1524,9 +1552,10 @@ function setQuality(q,silent){
  applyRenderScale();applyParticles();
  document.querySelectorAll("#qualityGrp .btn").forEach(function(b){
   b.classList.toggle("on",+b.dataset.q===q);});
- if(!silent)toast(["流畅模式：纹理最高 512–1K，优先稳定",
-  "平衡模式：纹理最高 4K，地球近距离启用 8K 瓦片",
-  "高清模式：最高像素比"+(allow8k?"，月球可加载 8K 纹理":"（本机显存/纹理上限不足，封顶 4K）")][q]);
+ if(!silent)toast(["流畅模式：像素比 1x，纹理最高 512–1K，优先稳定",
+  "平衡模式：像素比最高 2.25x，纹理最高 4K，地球近距离启用 8K 瓦片",
+  "高清模式：用满设备像素比 "+(devicePixelRatio||1).toFixed(2)+"x"+
+   (allow8k?"，月球可加载 8K 纹理":"（纹理封顶 4K）")][q]);
 }
 /* ---------- UI ---------- */
 var railBtns=[];
@@ -2229,19 +2258,23 @@ function animate(){
    live.textContent="镜头距离 "+distTxt+coordTxt+" · 真实跨度："+SCALE_INFO[idx].real.split("·")[0]+"（显示经对数压缩）";
   }
  }
- /* 动态降载：先减粒子/星云，再降像素比；近景纹理等级不降 */
- fpsAcc+=rawDt;fpsN++;fpsTimer+=rawDt;
- if(fpsTimer>2.2){
+ /* 动态分辨率：按帧率自动调节像素比与粒子量，近景纹理等级不降。
+    卡得厉害（<20 FPS）一次降两档快速止血，<30 降一档；
+    回升要连续两轮 >55 FPS 才升一档，避免在临界点反复横跳。
+    单帧间隔按 .5s 封顶计入：切后台回来的超长间隔不会误降，
+    但真卡到几帧时统计照样成立、降载照样触发。 */
+ var dtCap=Math.min(rawDt,.5);fpsAcc+=dtCap;fpsN++;fpsTimer+=dtCap;
+ if(fpsTimer>1.6){
   var fps=fpsN/Math.max(fpsAcc,.001);
-  if(fps<26&&degrade<5){degrade++;applyRenderScale();applyParticles();}
-  else if(fps>56&&degrade>0){degrade--;applyRenderScale();applyParticles();}
-  var texMB=0;Object.keys(texCache).forEach(function(u){texMB+=texCache[u].bytes;});
-  var perf=document.getElementById("perf");
-  if(perf)perf.textContent="渲染 "+renderer.domElement.width+"×"+renderer.domElement.height+
-   " @"+pixelNow.toFixed(2)+"x · "+Math.round(fps)+" FPS\n"+lodSummary()+
-   " · 纹理显存≈"+Math.round(texMB/1048576)+"MB"+
-   (texLoading?" · 加载中 "+texLoading:"")+(degrade?" · 动态降载 "+degrade:"")+
-   (LOW_END?" · 自动流畅档":"")+(NET_SLOW?" · 慢网轻量":"");
+  lastFps=fps;
+  if(fps<20&&degrade<6){degrade=Math.min(6,degrade+2);goodStreak=0;
+   applyRenderScale();applyParticles();}
+  else if(fps<30&&degrade<6){degrade++;goodStreak=0;
+   applyRenderScale();applyParticles();}
+  else if(fps>55&&degrade>0){goodStreak++;
+   if(goodStreak>=2){degrade--;goodStreak=0;applyRenderScale();applyParticles();}}
+  else goodStreak=0;
+  updatePerf();
   fpsAcc=0;fpsN=0;fpsTimer=0;
  }
 }
