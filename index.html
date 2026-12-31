@@ -73,7 +73,7 @@ body.ui-min #restore{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var
 #settings #btnSettingsClose{border:1px solid rgba(120,190,255,.4);border-radius:9px;min-height:32px}
  #restore{display:none;right:12px;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));opacity:0;pointer-events:none}
 #toast{left:50%;top:118px;transform:translateX(-50%);background:rgba(6,14,30,.85);border:1px solid rgba(255,217,122,.5);color:#ffe9b0;border-radius:999px;padding:8px 18px;font-size:12.5px;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
-#err{position:fixed;inset:auto 12px 120px 12px;z-index:20;background:rgba(80,10,10,.92);color:#fff;border-radius:12px;padding:12px 16px;font-size:13px;display:none}
+#err{position:fixed;top:118px;left:50%;transform:translateX(-50%);width:min(560px,calc(100vw - 24px));box-sizing:border-box;z-index:20;background:rgba(80,10,10,.92);color:#fff;border-radius:12px;padding:12px 16px;font-size:13px;text-align:center;cursor:pointer;display:none}
 #fallback{position:fixed;inset:0;z-index:40;background:#01030a;display:none;overflow:hidden}
 #fallbackCanvas{position:absolute;inset:0;width:100%;height:100%}
 #fallback .fb-card{position:absolute;left:50%;bottom:calc(28px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);width:min(440px,92vw);background:rgba(6,14,30,.88);border:1px solid rgba(120,190,255,.4);border-radius:16px;padding:16px 18px;text-align:center}
@@ -102,6 +102,7 @@ body.ui-min #restore{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var
  #info .row{margin-top:8px}
  #settings{bottom:calc(112px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
  #toast{top:104px}
+ #err{top:152px}
  #hint{display:none}
 }
 @media (prefers-reduced-motion:reduce){#loading .ring{animation-duration:2.4s}}
@@ -155,7 +156,25 @@ body.ui-min #restore{bottom:calc(104px + max(env(safe-area-inset-bottom,0px),var
 <script src="assets/countries.js"></script>
 <script>
 "use strict";
-window.addEventListener("error",function(e){var d=document.getElementById("err");d.style.display="block";d.textContent="出现问题："+(e.message||"未知错误")+"（可刷新重试）";});
+/* 只报本站自己脚本的错。手机浏览器/插件会往页面里注入脚本（例如引用了
+   本页根本没用的 $），那种错不归本页，弹红条只会吓人、还会挡住信息卡按钮。 */
+window.addEventListener("error",function(e){
+ var msg=e.message||"";
+ if(!msg||msg==="Script error."||/ResizeObserver loop/.test(msg))return;
+ var f=e.filename||"",own=false;
+ if(f){try{var u=new URL(f,location.href),base=location.pathname.replace(/[^/]*$/,"");
+  own=u.origin===location.origin&&(u.pathname===location.pathname||u.pathname===base||
+   u.pathname===base+"index.html"||u.pathname===base+"assets/three.min.js"||
+   u.pathname===base+"assets/countries.js");
+ }catch(_){}}
+ if(!own)return;
+ var d=document.getElementById("err");if(!d)return;
+ d.style.display="block";
+ d.textContent="出现问题："+msg+"（点此关闭，可刷新重试）";
+ clearTimeout(d._t);
+ d._t=setTimeout(function(){d.style.display="none";},8000);
+});
+document.getElementById("err").addEventListener("click",function(){this.style.display="none";});
 var REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
 var MOBILE=Math.min(innerWidth,innerHeight)<760;
 /* 设备能力自动分档（不只适配某一台手机）：
